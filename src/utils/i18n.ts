@@ -593,6 +593,9 @@ export type UtilMessageKey =
   | 'sessionImageClosePreview'
   /** 官方样式未命中时的可见提示。 */
   | 'sessionProbeStyle'
+  /** 2026-12-10：待办卡能力 absent/invalid 时的可见降级标记（不伪造卡，如实说原因）。 */
+  | 'sessionDegradedApproval'
+  | 'sessionDegradedQuestions'
   | 'taskbarLabel'
   | 'taskbarCount'
   | 'taskbarEmpty'
@@ -1185,6 +1188,8 @@ const DICT: Record<Locale, Record<UtilMessageKey, string>> = {
     sessionImagePreview: '原图预览',
     sessionImageClosePreview: '关闭原图预览',
     sessionProbeStyle: '官方样式未命中（当前为自绘回退）',
+    sessionDegradedApproval: '审批状态未接入（该会话此刻的审批信息不可用）',
+    sessionDegradedQuestions: '待答状态未接入（题卡仅能只读）',
     taskbarLabel: '后台任务',
     taskbarCount: '{n} 个运行中',
     taskbarEmpty: '暂无后台任务',
@@ -1770,6 +1775,8 @@ const DICT: Record<Locale, Record<UtilMessageKey, string>> = {
     sessionImagePreview: 'Original image preview',
     sessionImageClosePreview: 'Close original image preview',
     sessionProbeStyle: 'Official styles not matched (using the self-drawn fallback)',
+    sessionDegradedApproval: 'Approval status unavailable (no live approval data for this session)',
+    sessionDegradedQuestions: 'Pending-question status unavailable (question panel is read-only)',
     taskbarLabel: 'Background tasks',
     taskbarCount: '{n} running',
     taskbarEmpty: 'No background tasks',

@@ -1,9 +1,31 @@
-import type { ChatViewFace, MessageImageLoader, SessionSnapshotFace, SessionsFace, SnapshotFace, UiConversationFace } from './faces.js';
+import type { Capability, ChatViewFace, MessageImageLoader, SessionDiagnostic, SessionSnapshotFace, SessionsFace, SnapshotFace, UiConversationFace } from './faces.js';
 import { type PendingApprovalFace, type UiSessionFace } from './pending-approval.js';
 import { type PendingQuestionFace, type PendingQuestionSet, type UserQuestionPanelsFace } from './pending-questions.js';
+/**
+ * openSessionView 的入参（2026-12-10 契约重做）：对象形状，必填 `uiSession`。
+ * 为什么改对象：旧签名把 `uiSession` 放在第 5 个位置参数、可选且不传静默不画卡，
+ * 消费方普遍漏传。宿主 `uiSession` 是 Cordis 恒在服务（ui-session `super(ctx,'uiSession')`），
+ * 官方 ui-approval / ui-user-questions 都把它列为必需 inject ⇒ 这里也必填，漏传编译不过。
+ */
+export interface OpenSessionViewRequest {
+    readonly sessions: SessionsFace;
+    readonly uiConversation: UiConversationFace;
+    readonly sessionId: string;
+    /** 宿主 `uiSession` 服务：审批与题卡活体的唯一数据源（见 pending-approval.ts）。 */
+    readonly uiSession: UiSessionFace;
+    /** 写进宿主 retainedBy 的键；默认 `dsh-plugin-core`。 */
+    readonly retainSource?: string;
+    /** 官方 `userQuestionPanels.reveal`（题卡收起后的召回口）；缺席 = 题卡只读。 */
+    readonly questionPanels?: UserQuestionPanelsFace;
+}
 /** 弹窗数据源：已解析的 target 与向前翻页句柄；解析失败给 null。 */
 export interface SessionViewTarget {
     readonly target: SnapshotFace<ChatViewFace | undefined>;
+    /**
+     * 宿主是否给了 `session.loadOlder`。hasMore=true 但这里为 false 时 UI 应禁用「加载更早」，
+     * 否则点了只会空转（2026-12-10 契约重做：能力显式化）。
+     */
+    readonly canLoadOlder: boolean;
     /** 向前翻一页更早的历史（官方 loadOlder；未 open / 翻尽时官方自行空转）。 */
     loadOlder(): void;
     readonly session: SnapshotFace<SessionSnapshotFace>;
@@ -15,41 +37,26 @@ export interface SessionViewTarget {
      */
     readonly loadImage?: MessageImageLoader;
     /**
-     * 「等待审批」在线请求面（`uiSession.sessionStatus` 派生；见 pending-approval.ts）。
-     * null = 调用方没给 uiSession / 宿主没这服务 ⇒ 弹窗不画审批卡。只在该会话**此刻真在等审批**时有值。
+     * 「等待审批」在线请求能力（uiSession.sessionStatus 派生）。
+     * ready + getSnapshot() === undefined = 此刻没在等审批；absent/invalid = 接线/契约问题，不画卡。
      */
-    readonly pendingApproval: SnapshotFace<PendingApprovalFace | undefined> | null;
-    /**
-     * 待答题卡的**活体**（`uiSession.sessionStatus.pendingInteraction`，kind = 'question'）。
-     * 有值时题面板可作答（`answer()` 是官方面板同一条路）；null / 无值 ⇒ 退回下面的只读投影。
-     */
-    readonly pendingQuestion: SnapshotFace<PendingQuestionFace | undefined> | null;
-    /**
-     * 「选择题卡」的只读兜底（官方 `userQuestions` 投影里的第一组待答问题）。
-     * null = 宿主没注册该投影；只在活体缺席时用于按官方面板形态只读渲染（有选项、不可点）。
-     */
-    readonly pendingQuestions: SnapshotFace<PendingQuestionSet | null> | null;
+    readonly pendingApproval: Capability<PendingApprovalFace | undefined>;
+    /** 待答题卡的活体能力（kind='question'）；ready 且无值 ⇒ 退回下面的只读投影。 */
+    readonly pendingQuestion: Capability<PendingQuestionFace | undefined>;
+    /** 「选择题卡」的只读投影能力；只在活体缺席时按官方面板形态只读渲染。 */
+    readonly pendingQuestions: Capability<PendingQuestionSet | null>;
     /**
      * 把官方题面板放回 composer（官方 `userQuestionPanels.reveal`）：题卡被收起后，载体会从
-     * `pendingInteraction` 上消失，调它一次就能回来，预览里的面板随之可作答。
-     * null = 调用方没给 `userQuestionPanels` 服务。
+     * `pendingInteraction` 上消失，调它一次就能回来。null = 调用方没给该服务。
      */
     readonly revealPendingQuestion: ((callId: string) => boolean) | null;
+    /** 结构化诊断：能力缺席/失效的实测原因，供调用方展示或上报（替代临时 console.log）。 */
+    readonly diagnostics: readonly SessionDiagnostic[];
     /** 释放 sessions.retain 引用（弹窗关闭时必调；否则会话 scope 永不回收）。 */
     dispose(): void;
 }
 /** 默认 retain source（写进宿主 retainedBy；调用方可覆盖成自己的插件名）。 */
 export declare const DEFAULT_RETAIN_SOURCE = "dsh-plugin-core";
 /** 打开只读视图：物化 binding → 探测拉尾页 → 建 chat target。会话不可解析时返回 null。 */
-export declare function openSessionView(sessions: SessionsFace, uiConversation: UiConversationFace, id: string, 
-/** retain 引用记进宿主 retainedBy 的键；默认 'dsh-plugin-core'。 */
-retainSource?: string, 
-/** 宿主 `uiSession` 服务：给了才会接「等待审批」那条链（缺席 = 不渲染审批卡）。 */
-uiSession?: UiSessionFace, 
-/**
- * 宿主 `userQuestionPanels` 服务（外壳包 `ui-user-questions` 提供）。
- * 只用一个动作：`reveal(sessionId, callId)` —— 官方题面板被收起后，把那张卡重新放回 composer，
- * 顺便让它重新出现在 `sessionStatus.pendingInteraction` 上（于是预览里的面板就能作答）。
- */
-questionPanels?: UserQuestionPanelsFace): SessionViewTarget | null;
+export declare function openSessionView(request: OpenSessionViewRequest): SessionViewTarget | null;
 //# sourceMappingURL=open-session-view.d.ts.map

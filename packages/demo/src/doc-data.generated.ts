@@ -878,8 +878,8 @@ export const docData = {
         "en": "The snapshot is read-only, so you cannot type inside the dialog. Continuing means `forkSession` + `openHostSession`; the staging input’s confirm goes through `onContinue` (fork + first turn + navigate)."
       },
       {
-        "zh": "**两类「等用户表态」的卡**画在底栏栈顶部（等价官方的输入框接管 / 题面板位置），有卡时底栏分隔线自动关掉（官方那里没有线）：`等待审批`卡的外观光挂官方 `ApprovalPanel.module.css` 类名，「拒绝 / 允许一次」直接调该审批对象自己的 `answer()`，答完自行消失；`待答题面板`按官方 `ui-user-questions` 的 `QuestionComposer` 1:1 复刻（题组标题 / 题干 / 选项行（序号或复选框、标签、推荐徽标、描述）/ 自定义答案框 / 分页 / 跳过 / 提交），点名、选中、作答都走官方载体自己的 `answer()` —— 与官方题面板同一条路（waterfall 或补答 RPC），答完两处一起收；取不到载体时退回只读投影，仍按同一形态画（有选项、不可点）。要这两张卡就得给 `openSessionView` 第五参 `uiSession`，题卡还想要「被收起后能放回来」就再给第六参 `userQuestionPanels`（弹窗见「有题无载体」会自动调一次 `reveal`）；不给则预览保持纯只读、完全不画。四条边界：题卡若在客户端已彻底没有载体（官方只在 `continued` 态自建载体，`open` 题一旦失去座位 —— 刷新、后台委托 —— 就没有作答通道），预览只能如实只读；审批是**在线请求**（审计事件虽落会话日志，但没有「未决」投影），归档 / 已结束会话永远没有；题卡只有该会话此刻真在待答时才有；预览因此**可选地可写**（点按钮会真正作答，与官方视图先答者生效）。",
-        "en": "**Two \"waiting for you\" cards** render at the top of the footer stack (the equivalent of the official composer takeover / question panel), and the footer divider hides itself while one is present (the official side has no line there): the `waiting for approval` card is styled purely by the official `ApprovalPanel.module.css` classes, and its \"Reject / Allow once\" buttons call that pending approval’s own `answer()`, so it vanishes once answered; the `pending question panel` is a 1:1 copy of the official `ui-user-questions` `QuestionComposer` (group header / question / option rows with number or checkbox, label, recommended badge and description / custom answer field / pager / skip / submit), and picking and submitting go through the official carrier’s own `answer()` — the same path the official panel uses (waterfall or reply RPC), so both close together; without the carrier it falls back to the read-only projection, drawn in the same shape (options visible, not clickable). Both cards require the host `uiSession` service as `openSessionView`’s fifth argument, and the question card also takes `userQuestionPanels` as the sixth when it should be recoverable after being hidden (the dialog calls `reveal` once when it sees a question without a carrier); without them the preview stays strictly read-only and draws nothing. Four limits: a question whose carrier is gone from the client (the official side only recreates carriers in the `continued` state, so an `open` question that lost its seat — reload, background delegation — has no answer channel) can only be shown read-only; approvals are **live requests** (the audit events do land in the session log, but nothing projects \"undecided\"), so archived / finished sessions never have one; a question card exists only while that session is really waiting for an answer; and the preview thus becomes **optionally writable** (clicking really answers; whoever answers first wins against the official view)."
+        "zh": "**两类「等用户表态」的卡**画在底栏栈顶部（等价官方的输入框接管 / 题面板位置），有卡时底栏分隔线自动关掉（官方那里没有线）：`等待审批`卡的外观光挂官方 `ApprovalPanel.module.css` 类名，「拒绝 / 允许一次」直接调该审批对象自己的 `answer()`，答完自行消失；`待答题面板`按官方 `ui-user-questions` 的 `QuestionComposer` 1:1 复刻（题组标题 / 题干 / 选项行（序号或复选框、标签、推荐徽标、描述）/ 自定义答案框 / 分页 / 跳过 / 提交），点名、选中、作答都走官方载体自己的 `answer()` —— 与官方题面板同一条路（waterfall 或补答 RPC），答完两处一起收；取不到载体时退回只读投影，仍按同一形态画（有选项、不可点）。`uiSession` 是对象入参的**必填**项（宿主恒在的服务，官方 ui-approval / ui-user-questions 同样把它列为必需 inject），审批卡与题卡活体都从这里读；题卡还想要「被收起后能放回来」可再给 `questionPanels`（弹窗见「有题无载体」会自动调一次 `reveal`）。能力状态用 `Capability` 三态显式表达：`ready` + 面无值 = 此刻没待办，`absent/invalid` = 接线/契约问题（带原因，可在 `view.diagnostics` 查到），不再静默。四条边界：题卡若在客户端已彻底没有载体（官方只在 `continued` 态自建载体，`open` 题一旦失去座位 —— 刷新、后台委托 —— 就没有作答通道），预览只能如实只读；审批是**在线请求**（审计事件虽落会话日志，但没有「未决」投影），归档 / 已结束会话永远没有；题卡只有该会话此刻真在待答时才有；预览因此**可选地可写**（点按钮会真正作答，与官方视图先答者生效）。",
+        "en": "**Two \"waiting for you\" cards** render at the top of the footer stack (the equivalent of the official composer takeover / question panel), and the footer divider hides itself while one is present (the official side has no line there): the `waiting for approval` card is styled purely by the official `ApprovalPanel.module.css` classes, and its \"Reject / Allow once\" buttons call that pending approval’s own `answer()`, so it vanishes once answered; the `pending question panel` is a 1:1 copy of the official `ui-user-questions` `QuestionComposer` (group header / question / option rows with number or checkbox, label, recommended badge and description / custom answer field / pager / skip / submit), and picking and submitting go through the official carrier’s own `answer()` — the same path the official panel uses (waterfall or reply RPC), so both close together; without the carrier it falls back to the read-only projection, drawn in the same shape (options visible, not clickable). `uiSession` is a **required** field of the object argument (an always-present host service, also a required inject of the official ui-approval / ui-user-questions); both cards read from it. The question card additionally takes `questionPanels` to be recoverable after being hidden (the dialog calls `reveal` once when it sees a question without a carrier). Capability states are explicit: `ready` with an empty face means no pending item now; `absent/invalid` mean a wiring/contract problem (with a reason, visible in `view.diagnostics`) and draw no card - never silent. Four limits: a question whose carrier is gone from the client (the official side only recreates carriers in the `continued` state, so an `open` question that lost its seat — reload, background delegation — has no answer channel) can only be shown read-only; approvals are **live requests** (the audit events do land in the session log, but nothing projects \"undecided\"), so archived / finished sessions never have one; a question card exists only while that session is really waiting for an answer; and the preview thus becomes **optionally writable** (clicking really answers; whoever answers first wins against the official view)."
       },
       {
         "zh": "**内容插槽**（都可选，都是 `ReactNode`，缺省不渲染 —— DOM 与不传时逐字一致）：`title` 换标题行（sessionId 副标题行仍在）；`header` 整块换左侧标题区（连 sessionId 行一起，归档徽标改挂动作区最前）；`headerActions` 追加在「继续对话」**左边**（继续对话与 ✕ 恒居右）；`bodyHeader` 落在会话滚动容器内最顶（自带固定下边距 `--dshpc-space-3`，不跟随相邻项的 margin）；`bodyFooter` 落在最后一条回复下方、交付文件 / 变更卡之后、复制 / 分支 / 用量操作行之上（末尾没有回复时退回流的末尾）。两个内容槽都随会话一起滚，加载中 / 空 / 出错 / 正常四态都渲染。槽内容由调用方自己渲染，核心不取数、不做数据注入；弹窗与调用方在同一文档内，槽里直接用 `--dshpc-*` token 与核心样式即可生效。标题是一整块 `ReactNode`，放链接 / 标签 / 按钮都行（点击不会冒泡关窗）；文字与徽标混排时用 `inline-flex` + `align-items:center` 包一层，否则徽标会贴基线显得下沉。",
@@ -904,12 +904,12 @@ export const docData = {
         "rows": [
           {
             "name": "openSessionView",
-            "type": "(sessions, uiConversation, id, retainSource?, uiSession?, questionPanels?) => SessionViewTarget | null",
+            "type": "(request: OpenSessionViewRequest) => SessionViewTarget | null",
             "def": "—",
             "required": "是",
             "desc": {
-              "zh": "建数据链：retain → binding → open → target(chat)；不可解析返回 null。第五参 `uiSession` 接审批/题卡活体，第六参 `userQuestionPanels` 接题卡「放回座位」入口",
-              "en": "Builds the chain retain → binding → open → target(chat); null when unresolvable. The 5th argument `uiSession` wires the live approval/question carriers, the 6th `userQuestionPanels` the question card’s \"put back in the seat\" entry"
+              "zh": "建数据链：retain → binding → open → target(chat)；不可解析返回 null。对象入参里 `uiSession` 必填（宿主恒在服务，审批/题卡活体都从它读），`questionPanels` 可选（题卡「放回座位」入口）",
+              "en": "Builds the chain retain → binding → open → target(chat); null when unresolvable. Object argument: `uiSession` is required (always-present host service, source of live approval/question carriers); `questionPanels` optional (question card put-back entry)"
             }
           },
           {
@@ -940,21 +940,39 @@ export const docData = {
             }
           },
           {
-            "name": "pendingApproval",
-            "type": "SnapshotFace<PendingApprovalFace | undefined> | null",
-            "def": "null",
+            "name": "canLoadOlder",
+            "type": "boolean",
+            "def": "—",
             "desc": {
-              "zh": "「等待审批」在线请求面（`uiSession.sessionStatus` 派生）：只在该会话此刻真在等审批时有值；null = 没给 uiSession",
-              "en": "Live approval surface (from `uiSession.sessionStatus`): a value only while that session is actually waiting; null = no `uiSession` passed"
+              "zh": "宿主是否真给了 `session.loadOlder`；`hasMore=true` 但它缺席时为 false，UI 据此禁用「加载更早」并写诊断",
+              "en": "Whether the host really provides `session.loadOlder`; false when `hasMore=true` but the method is missing, so the UI disables \"load older\" and records a diagnostic"
+            }
+          },
+          {
+            "name": "loadImage",
+            "type": "MessageImageLoader | undefined",
+            "def": "undefined",
+            "desc": {
+              "zh": "绑定本会话的官方 `uiConversation.imageUrl`；缺席时图片块降级成文本占位，不画空框",
+              "en": "Official `uiConversation.imageUrl` bound to this session; when absent, images fall back to a text placeholder instead of an empty frame"
+            }
+          },
+          {
+            "name": "pendingApproval",
+            "type": "Capability<PendingApprovalFace | undefined>",
+            "def": "—",
+            "desc": {
+              "zh": "「等待审批」能力（`uiSession.sessionStatus` 派生）：`status=ready` 时 `face.getSnapshot()` 才表达「此刻有无待审批」；`absent/invalid` 带原因，不画卡但可诊断",
+              "en": "Approval capability (from `uiSession.sessionStatus`): only `status=ready` exposes `face.getSnapshot()` for waiting-now; `absent/invalid` carry a reason and draw no card"
             }
           },
           {
             "name": "pendingQuestion",
-            "type": "SnapshotFace<PendingQuestionFace | undefined> | null",
-            "def": "null",
+            "type": "Capability<PendingQuestionFace | undefined>",
+            "def": "—",
             "desc": {
-              "zh": "「待答题面板」的活体（`uiSession.sessionStatus.pendingInteraction`，kind=question）：有它才能作答，`answer()` 就是官方题面板那条路；null = 没给 uiSession / 宿主没装题面板外壳包",
-              "en": "Live pending-question carrier (from `uiSession.sessionStatus.pendingInteraction`, kind=question): the only answer path, the same `answer()` the official panel uses; null = no `uiSession` / host shell package missing"
+              "zh": "「待答题面板」活体能力（kind=question）：`ready` 且面有值才能作答，`answer()` 是官方面板同一条路；`absent/invalid` 退回只读投影",
+              "en": "Live pending-question capability (kind=question): answerable only when `ready` with a value; `answer()` is the official path; `absent/invalid` falls back to read-only projection"
             }
           },
           {
@@ -962,17 +980,17 @@ export const docData = {
             "type": "((callId: string) => boolean) | null",
             "def": "null",
             "desc": {
-              "zh": "把官方题面板放回 composer（官方 `userQuestionPanels.reveal`）：题卡被收起后载体会从 `pendingInteraction` 上消失，调它一次就能回来、预览里的面板随之可作答；null = 调用方没给该服务",
-              "en": "Puts the official question panel back in the composer (official `userQuestionPanels.reveal`): a hidden card drops off `pendingInteraction`, and one call brings it back so the preview panel becomes answerable; null = service not passed by the caller"
+              "zh": "把官方题面板放回 composer（官方 `userQuestionPanels.reveal`）：题卡被收起后载体会从 `pendingInteraction` 上消失，调它一次就能回来、预览里的面板随之可作答；null = 调用方没给该服务或 `reveal` 形状不合法（后者写 diagnostics）",
+              "en": "Puts the official question panel back in the composer (official `userQuestionPanels.reveal`): a hidden card drops off `pendingInteraction`, and one call brings it back so the preview panel becomes answerable; null = service not passed or `reveal` is not a function (diagnosed)"
             }
           },
           {
             "name": "pendingQuestions",
-            "type": "SnapshotFace<PendingQuestionSet | null> | null",
-            "def": "null",
+            "type": "Capability<PendingQuestionSet | null>",
+            "def": "—",
             "desc": {
-              "zh": "「选择题卡」的只读兜底（官方 `userQuestions` 投影里的第一组待答）：活体缺席时用它按官方面板形态只读渲染（有选项、不可点）；null = 宿主没注册该投影",
-              "en": "Read-only fallback for the question card (first pending set in the official `userQuestions` projection): used only when the live carrier is absent, rendered in the official panel shape (options shown, not clickable); null = projection not registered"
+              "zh": "「选择题卡」的只读兜底能力（官方 `userQuestions` 投影里的第一组待答）：活体缺席时用它按官方面板形态只读渲染（有选项、不可点）；absent = 宿主没注册该投影",
+              "en": "Read-only fallback capability for the question card (first pending set in the official `userQuestions` projection): used only when the live carrier is absent, rendered in the official panel shape (options shown, not clickable); absent = projection not registered"
             }
           },
           {
@@ -982,6 +1000,15 @@ export const docData = {
             "desc": {
               "zh": "向前翻一页更早的历史",
               "en": "Page backward through older history"
+            }
+          },
+          {
+            "name": "diagnostics",
+            "type": "readonly SessionDiagnostic[]",
+            "def": "[]",
+            "desc": {
+              "zh": "能力 absent / invalid 以及首拍之后契约漂移的结构化原因（英文 reason，只进诊断不上界面文案），可供调用方展示或上报；随运行时漂移追加",
+              "en": "Structured reasons for absent / invalid capabilities and post-first-read contract drift (English reason, diagnostics only, no UI copy); callers may display or report them; appended on runtime drift"
             }
           },
           {
@@ -1149,7 +1176,7 @@ export const docData = {
       {
         "id": "session-usage",
         "lang": "tsx",
-        "src": "import { openSessionView, openSessionReview, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// 宿主服务由调用方注入：sessions ← dsh-api-session-controller、\n//   uiConversation ← dsh-client-ui-conversation\nconst view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId,\n    view,\n    title: '镜像升级日报',                      // 标题行，缺省「会话预览」\n    // 插槽（都可选，缺省不渲染 —— DOM 与不传时一致）：\n    // 标题行加节点，sessionId 行仍在；文字与徽标混排要用 inline-flex，否则徽标贴基线会下沉\n    // title: h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },\n    //   '日报', h(Chip, { size: 'xs' }, '运行中')),\n    // header: h(TaskHead, { taskId }),         // 整块换左侧标题区（含 sessionId 行；归档徽标改挂动作区最前）\n    // headerActions: h(Button, null, '导出'),   // 排在「继续对话」左边（继续对话与 ✕ 恒居右）\n    // bodyHeader: h(ContextBar),               // 会话滚动容器内最顶，随会话滚\n    // bodyFooter: h(SessionSummary),           // 交付文件之后、复制/分支/用量操作行之上；没回复则在最底\n    onClose: () => { view.dispose(); setOpen(false) },   // 关闭必须 dispose\n    // 续聊（可选）：fork 开分支 → 跳官方会话区；缺 openHostSession 才不渲染该入口\n    forkSession: (id, atSeq) => sessions.fork({ sessionId: id, increaseTitle: true, atSeq }),\n    openHostSession: (id) => uiWorkspace.openSession(id),\n    // 暂存输入框（可选）：由调用方 fork + 发首轮 + 跳转\n    onContinue: async (message) => {\n      const child = await forkSession(sessionId)\n      await hostContinue(child, message)\n      openHostSession(child)\n    },\n    // 文件打开出口：给一个落点即可（元素或选择器），核心自带右侧分栏\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: '#page-row', path, sessionId: sid, line: opts?.line }),\n    // 变更文件审阅：一行打开那次改动的 diff（面板 / 关闭钮全归核心）\n    onOpenReview: (locator) => openSessionReview({ mount: '#page-row', locator }),\n    // 归档态不用传：核心订阅官方 workspaces 快照（apply 里 connectHost 接线一次即可）\n    t,                                          // 可选，覆盖文案\n  })\n}"
+        "src": "import { openSessionView, openSessionReview, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// 宿主服务由调用方注入：sessions ← dsh-api-session-controller、\n//   uiConversation ← dsh-client-ui-conversation、uiSession ← dsh-client-ui-session（宿主恒在）\nconst view = openSessionView({\n  sessions, uiConversation, sessionId,\n  uiSession,                              // 必填：审批卡 / 题卡活体的唯一数据源\n  retainSource: 'dsh-task-reminder',      // 写进宿主 retainedBy 的键\n  // questionPanels,                      // 可选：题卡被收起后的召回入口\n})\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId,\n    view,\n    title: '镜像升级日报',                      // 标题行，缺省「会话预览」\n    // 插槽（都可选，缺省不渲染 —— DOM 与不传时一致）：\n    // 标题行加节点，sessionId 行仍在；文字与徽标混排要用 inline-flex，否则徽标贴基线会下沉\n    // title: h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },\n    //   '日报', h(Chip, { size: 'xs' }, '运行中')),\n    // header: h(TaskHead, { taskId }),         // 整块换左侧标题区（含 sessionId 行；归档徽标改挂动作区最前）\n    // headerActions: h(Button, null, '导出'),   // 排在「继续对话」左边（继续对话与 ✕ 恒居右）\n    // bodyHeader: h(ContextBar),               // 会话滚动容器内最顶，随会话滚\n    // bodyFooter: h(SessionSummary),           // 交付文件之后、复制/分支/用量操作行之上；没回复则在最底\n    onClose: () => { view.dispose(); setOpen(false) },   // 关闭必须 dispose\n    // 续聊（可选）：fork 开分支 → 跳官方会话区；缺 openHostSession 才不渲染该入口\n    forkSession: (id, atSeq) => sessions.fork({ sessionId: id, increaseTitle: true, atSeq }),\n    openHostSession: (id) => uiWorkspace.openSession(id),\n    // 暂存输入框（可选）：由调用方 fork + 发首轮 + 跳转\n    onContinue: async (message) => {\n      const child = await forkSession(sessionId)\n      await hostContinue(child, message)\n      openHostSession(child)\n    },\n    // 文件打开出口：给一个落点即可（元素或选择器），核心自带右侧分栏\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: '#page-row', path, sessionId: sid, line: opts?.line }),\n    // 变更文件审阅：一行打开那次改动的 diff（面板 / 关闭钮全归核心）\n    onOpenReview: (locator) => openSessionReview({ mount: '#page-row', locator }),\n    // 归档态不用传：核心订阅官方 workspaces 快照（apply 里 connectHost 接线一次即可）\n    t,                                          // 可选，覆盖文案\n  })\n}"
       },
       {
         "id": "session-data-chain",
@@ -1551,7 +1578,7 @@ export const docData = {
       {
         "id": "integration-use-session",
         "lang": "tsx",
-        "src": "import { openSessionView, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// sessions / uiConversation 同样从 ctx 取出（懒得取就用官方 client 服务）\nconst view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId, view,\n    // 关闭必须释放 retain 引用\n    onClose: () => { view.dispose(); setOpen(false) },\n    // 文件出口：已经点开的那条会话 id 会作为第二参传进来（相对路径 / Office 都按它定位）\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: pageRowEl, path, sessionId: sid, line: opts?.line }),\n  })\n}"
+        "src": "import { openSessionView, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// sessions / uiConversation 同样从 ctx 取出（懒得取就用官方 client 服务）\nconst view = openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource: 'dsh-task-reminder' })\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId, view,\n    // 关闭必须释放 retain 引用\n    onClose: () => { view.dispose(); setOpen(false) },\n    // 文件出口：已经点开的那条会话 id 会作为第二参传进来（相对路径 / Office 都按它定位）\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: pageRowEl, path, sessionId: sid, line: opts?.line }),\n  })\n}"
       },
       {
         "id": "integration-cleanup",

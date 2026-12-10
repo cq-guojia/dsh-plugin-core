@@ -49,6 +49,8 @@ export declare function ChatOlderButton(props: {
     historyLoadStatus?: 'idle' | 'loading' | 'error' | 'pendingConsumption';
     historyInputHeld?: boolean;
     historyProcessing?: boolean;
+    /** 2026-12-10：hasMore=true 但宿主没有 loadOlder 能力时禁用，避免点下去空转。 */
+    disabled?: boolean;
     onClick: () => void;
 }): ReturnType<typeof h>;
 /** 「到底部」悬浮钮（官方 toBottom：34×34 圆形悬浮，仅在有更多历史时显示）。 */

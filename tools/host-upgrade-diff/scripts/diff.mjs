@@ -927,6 +927,17 @@ function contractGenerate(inputAbs) {
   base.decisionKinds = Object.fromEntries(
     Object.entries(decisions).map(([key, item]) => [key, item.kind]).sort(([a], [b]) => a.localeCompare(b)),
   )
+  // 服务契约锚（2026-12-10）：审批/题卡活体依赖的宿主服务名与形状，源码本体核实的常量事实。
+  // 生成基线时保留已有值（官方包解包目录里未必含 dsh-client-ui-session 的 src，不能从 inputAbs 推）。
+  base.hostServices = base.hostServices ?? {
+    version: '0.2.2-rc.3 / rc.5 (same)',
+    tokens: ['uiSession', 'sessionStatus', 'pendingInteraction', 'userQuestionPanels', 'reveal'],
+    evidence: [
+      'dsh-client-ui-session/src/client/index.ts:282,317,299-305,545-558,690-705',
+      'dsh-client-ui-approval/src/client/index.ts:27,90-92',
+      'dsh-client-ui-user-questions/src/client/index.ts:56,371-374,376-382',
+    ],
+  }
   writeFileSync(BASELINE, `${JSON.stringify(base, null, 2)}\n`)
   const report = contractReport(base, used)
   const counts = { aligned: 0, notApplicable: 0, noop: 0 }
@@ -1108,6 +1119,50 @@ function contractProblems(base, facts, used, decisions) {
 }
 
 /** pretest 闸：版本 / 类面 / 判定与代码互证 / 基线完整性，任一项不一致即红。 */
+/**
+ * 服务契约闸（2026-12-10）：CSS 类名面之外的另一条链 —— 审批/题卡活体依赖宿主服务名与形状。
+ * 基线事实来自 npm 包源码本体核实（dsh-client-ui-session / approval / user-questions 0.2.2-rc.3 与 rc.5），
+ * 本仓必须仍以这些名字接线；一旦官方改名 / 本仓改名，闸红，而不是真机静默不出卡。
+ * 注意：这里只校验「名字还在用」，不复刻官方方法实现（那是 CSS 契约闸的职责边界外）。
+ */
+function hostServiceProblems(base) {
+  const expected = base.hostServices
+  if (expected === undefined || !Array.isArray(expected.tokens)) return ['baseline 缺 hostServices.tokens：先跑 --contract 重建基线']
+  const relFiles = [
+    'src/adv/session/pending-approval.ts',
+    'src/adv/session/pending-questions.ts',
+    'src/adv/session/open-session-view.ts',
+    'src/adv/session/mirror/ApprovalPanel.ts',
+  ]
+  // 只认可执行代码：注释里的 token 不算接线（旧版 includes 会让删掉实现却留注释的改动过闸）。
+  const stripComments = (src) => src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  const code = new Map(relFiles.map((file) => [file, stripComments(read(join(ROOT, file)))]))
+  const all = [...code.values()].join('\n')
+  const problems = []
+  for (const token of expected.tokens) {
+    if (!all.includes(token)) problems.push(`服务契约 ${token} 已不在 src/adv/session/ 接线中（基线 ${base.version}）`)
+  }
+  const must = (label, re, files) => {
+    if (!files.some((file) => re.test(code.get(file) ?? ''))) {
+      problems.push(`服务契约 ${label} 已无可执行接线（注释命中不算，基线 ${base.version}）`)
+    }
+  }
+  const approval = 'src/adv/session/pending-approval.ts'
+  const questions = 'src/adv/session/pending-questions.ts'
+  const view = 'src/adv/session/open-session-view.ts'
+  const panel = 'src/adv/session/mirror/ApprovalPanel.ts'
+  must('uiSession 必填字段', /\buiSession\s*:\s*UiSessionFace\b/, [view])
+  must('sessionStatus.getSnapshot 调用', /\.getSnapshot\s*\(/, [approval, questions])
+  must('sessionStatus.subscribe 调用', /\.subscribe\s*\(/, [approval, questions])
+  must('pendingInteraction 读取', /\.get\s*\(\s*sessionId\s*\)\s*\?\.pendingInteraction/, [approval, questions])
+  must('userQuestionPanels.reveal 调用', /questionPanels\.reveal\s*\(/, [view])
+  must('审批 answer 调用', /\.answer\s*\(/, [approval, panel])
+  must('题卡 answer 调用', /live\.answer\s*\(/, [questions])
+  return problems
+}
+
 function contractCheck() {
   if (!existsSync(BASELINE)) {
     console.error(`# 契约闸失败：${rel(BASELINE)} 不存在，先跑 --contract <解包目录> 生成基线。`)
@@ -1115,6 +1170,12 @@ function contractCheck() {
     return
   }
   const base = JSON.parse(read(BASELINE))
+  const serviceProblems = hostServiceProblems(base)
+  if (serviceProblems.length > 0) {
+    console.error(`# 契约闸失败（服务链 ${serviceProblems.length} 项）\n\n${serviceProblems.map((p) => `- ${p}`).join('\n')}`)
+    process.exitCode = 1
+    return
+  }
   const facts = officialClassFacts()
   // 包清单先判：缺清单 / 缺注入包时，readDecisions 的「证据包名不在清单里」只会把真实原因盖住。
   const pkgProblems = packageListProblems(base, facts)

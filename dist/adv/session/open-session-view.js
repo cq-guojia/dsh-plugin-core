@@ -30,22 +30,21 @@ const EMPTY_INBOX_FACE = {
     subscribe: () => NOOP_DISPOSE,
 };
 /** 打开只读视图：物化 binding → 探测拉尾页 → 建 chat target。会话不可解析时返回 null。 */
-export function openSessionView(sessions, uiConversation, id, 
-/** retain 引用记进宿主 retainedBy 的键；默认 'dsh-plugin-core'。 */
-retainSource = DEFAULT_RETAIN_SOURCE, 
-/** 宿主 `uiSession` 服务：给了才会接「等待审批」那条链（缺席 = 不渲染审批卡）。 */
-uiSession, 
-/**
- * 宿主 `userQuestionPanels` 服务（外壳包 `ui-user-questions` 提供）。
- * 只用一个动作：`reveal(sessionId, callId)` —— 官方题面板被收起后，把那张卡重新放回 composer，
- * 顺便让它重新出现在 `sessionStatus.pendingInteraction` 上（于是预览里的面板就能作答）。
- */
-questionPanels) {
+export function openSessionView(request) {
+    const { sessions, uiConversation, uiSession } = request;
+    const id = request.sessionId;
+    const retainSource = request.retainSource ?? DEFAULT_RETAIN_SOURCE;
+    const questionPanels = request.questionPanels;
+    const diagnostics = [];
     const log = (level, msg, extra) => {
         if (level === 'warn')
             console.warn(`[dsh-plugin-core:session] ${msg}`, extra ?? '');
         else
             console.info(`[dsh-plugin-core:session] ${msg}`);
+    };
+    const diagnose = (d) => {
+        diagnostics.push(d);
+        log(d.level, `[${d.scope}] ${d.code}（${id}）`, d.detail);
     };
     // retain 引用：用完必须 release（否则会话 scope 不会被回收）。
     let retainedRef = null;
@@ -125,6 +124,8 @@ questionPanels) {
     }
     catch (err) {
         log('warn', 'openSessionView 返回 null：uiConversation.binding 抛错（binding 已取得，断点在 uiConversation 装配）', err);
+        // 2026-12-10 修：binding 已 retain 过，失败路径必须释放，否则 scope 永不回收。
+        releaseRef();
         return null;
     }
     let target;
@@ -133,6 +134,7 @@ questionPanels) {
     }
     catch (err) {
         log('warn', "openSessionView 返回 null：conversation.target('chat') 抛错", err);
+        releaseRef();
         return null;
     }
     log('info', `openSessionView 成功建立 target（${id}）；首屏 nodes 待订阅回填`);
@@ -144,34 +146,102 @@ questionPanels) {
         ? undefined
         : Object.assign((attachment) => imageUrl.call(uiConversation, id, attachment), { peek: (attachment) => peekImageUrl?.call(uiConversation, id, attachment) });
     // 两类「等用户表态」的卡最后接：都是只读公开面，缺席不影响上面的预览主路。
-    const pendingApproval = openPendingApproval(uiSession, id);
-    const pendingQuestion = openLiveQuestion(uiSession, id);
-    const pendingQuestions = openPendingQuestions(projections);
+    // 每项能力都把 absent/invalid 收进 diagnostics —— 不再静默（旧契约漏传 uiSession 时零告警，
+    // 真机表现为「预览里没有审批卡」却查不到原因）。首拍之后漂移走 reportRuntime。
+    const reportRuntime = (scope) => (reason, observed) => {
+        diagnose({ scope, level: 'warn', code: 'runtime-invalid', sessionId: id, detail: { reason, observed } });
+    };
+    // 审批与活体题卡读同一个 sessionStatus observable：共享一个底层 listener，避免每次 publish 双通知。
+    let statusSubscribe;
+    if (typeof uiSession?.sessionStatus?.subscribe === 'function') {
+        const listeners = new Set();
+        let unsubscribe = null;
+        statusSubscribe = (listener) => {
+            listeners.add(listener);
+            if (listeners.size === 1) {
+                unsubscribe = uiSession.sessionStatus.subscribe(() => {
+                    for (const fn of [...listeners])
+                        fn();
+                });
+            }
+            return () => {
+                listeners.delete(listener);
+                if (listeners.size === 0) {
+                    unsubscribe?.();
+                    unsubscribe = null;
+                }
+            };
+        };
+    }
+    const statusOptions = (scope) => ({
+        ...(statusSubscribe === undefined ? {} : { subscribe: statusSubscribe }),
+        onRuntimeIssue: reportRuntime(scope),
+    });
+    const pendingApproval = openPendingApproval(uiSession, id, statusOptions('approval'));
+    const pendingQuestion = openLiveQuestion(uiSession, id, statusOptions('liveQuestion'));
+    const pendingQuestions = openPendingQuestions(projections, { onRuntimeIssue: reportRuntime('questionProjection') });
+    for (const [scope, cap] of [
+        ['approval', pendingApproval],
+        ['liveQuestion', pendingQuestion],
+        ['questionProjection', pendingQuestions],
+    ]) {
+        if (cap.status !== 'ready') {
+            diagnose({
+                scope,
+                level: 'warn',
+                code: cap.status === 'absent' ? 'capability-absent' : 'capability-invalid',
+                sessionId: id,
+                detail: cap.status === 'absent' ? { reason: cap.reason } : { reason: cap.reason, observed: cap.observed },
+            });
+        }
+    }
     // 官方题面板被收起后只是「离座」，卡本身还在外壳里（waterfall 也没断）；`reveal` 是官方给的唯一回去的路。
-    const revealPendingQuestion = questionPanels === undefined
-        ? null
-        : (callId) => {
+    let revealPendingQuestion = null;
+    if (questionPanels === undefined || questionPanels === null) {
+        diagnose({ scope: 'revealQuestion', level: 'info', code: 'capability-absent', sessionId: id, detail: { reason: 'no userQuestionPanels passed; question panel is read-only' } });
+    }
+    else if (typeof questionPanels.reveal !== 'function') {
+        // 入参给了但形状错：不能接一个永远 false 的假能力，诊断里给实测形状。
+        diagnose({
+            scope: 'revealQuestion', level: 'warn', code: 'capability-invalid', sessionId: id,
+            detail: {
+                reason: 'userQuestionPanels.reveal is not a function',
+                observed: { type: typeof questionPanels.reveal, keys: Object.keys(questionPanels).slice(0, 12) },
+            },
+        });
+    }
+    else {
+        revealPendingQuestion = (callId) => {
             try {
                 return questionPanels.reveal(id, callId) === true;
             }
             catch (err) {
-                log('warn', `userQuestionPanels.reveal(${id}, ${callId}) 抛错`, err);
+                reportRuntime('revealQuestion')('userQuestionPanels.reveal threw', { error: err instanceof Error ? err.message : String(err) });
                 return false;
             }
         };
-    if (pendingQuestions === null) {
-        log('warn', projections === undefined
-            ? `题卡未接线：session.projections 不存在（会话 ${id}）`
-            : `题卡未接线：projections 存在但 faceOf('userQuestions') 不可用（会话 ${id}）`);
+    }
+    // loadOlder 缺席但 hasMore=true：按钮会画出来却点了空转 ⇒ 显式诊断 + canLoadOlder=false 供 UI 禁用。
+    // hasMore 在 session 的**快照面**上，不在 session 服务本体上，必须按官方 getSnapshot 读。
+    const canLoadOlder = typeof session.loadOlder === 'function';
+    let hasMore = false;
+    try {
+        hasMore = session.getSnapshot?.()?.hasMore === true;
+    }
+    catch { /* 快照未就绪时按无更多处理 */ }
+    if (!canLoadOlder && hasMore) {
+        diagnose({ scope: 'loadOlder', level: 'warn', code: 'capability-absent', sessionId: id, detail: { reason: 'hasMore=true but session.loadOlder is missing' } });
     }
     return {
         target,
+        canLoadOlder,
         session,
         inbox,
         pendingApproval,
         pendingQuestion,
         pendingQuestions,
         revealPendingQuestion,
+        diagnostics,
         ...(loadImage === undefined ? {} : { loadImage }),
         dispose: releaseRef,
         loadOlder() {

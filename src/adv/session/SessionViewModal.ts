@@ -15,6 +15,7 @@ import { Button } from '../../ui/actions/Button.js'
 import { t as coreT, type Translate } from '../../utils/i18n.js'
 import type {
   AssistantBlockLike,
+  Capability,
   ChatNodeFace,
   ChatNodeStoreFace,
   ChatViewFace,
@@ -24,6 +25,7 @@ import type {
   MessageImageLoader,
   SessionSnapshotFace,
 } from './faces.js'
+import { capabilityDegraded, capabilitySubscribe } from './faces.js'
 import type { SessionViewTarget } from './open-session-view.js'
 import { ChatCallRow, ChatHint, ChatNodeListMirror, ChatOlderButton, ChatOpenError, ChatViewFrame } from './mirror/ChatView.js'
 import { type NodeRenderer, type TurnProcessHandle, type TurnLocationFace } from './mirror/ChatNodeSeat.js'
@@ -80,13 +82,30 @@ const NO_INBOX = (): unknown => undefined
 const NO_APPROVAL = (): PendingApprovalFace | undefined => undefined
 const NO_QUESTIONS = (): PendingQuestionSet | null => null
 const NO_LIVE_QUESTION = (): PendingQuestionFace | undefined => undefined
-const NO_CARD_SUBSCRIBE = (): (() => void) => () => {}
+
+/**
+ * 从 Capability 取一对稳定的 (subscribe, getSnapshot)：非 ready 一律空订阅 + 空快照。
+ * 2026-12-10 契约重做：能力状态显式化后不再有 null face 分支，UI 只认 ready 的 face。
+ * 同一 `cap` 引用返回同一对函数（useMemo 依赖 cap 即可，不会每渲染重订阅）。
+ */
+function capabilitySubscription<T>(cap: Capability<T>, empty: () => T): {
+  subscribe: (onChange: () => void) => () => void
+  get: () => T
+} {
+  if (cap.status !== 'ready') return { subscribe: () => () => {}, get: empty }
+  const face = cap.face
+  return {
+    // 首拍之后的运行期漂移也要触发重渲染；降级时给空值，不伪造卡。
+    subscribe: (onChange) => capabilitySubscribe(cap, onChange),
+    get: () => capabilityDegraded(cap) ? empty() : face.getSnapshot(),
+  }
+}
 
 /** 官方样式缺失告警只打一次（避免每次渲染刷屏）。 */
 let officialWarned = false
 
-/** 题面板「只能看不能点」的原因只报一次（否则每次渲染刷屏）。 */
-let questionReadOnlyWarned = false
+/** 题面板「只能看不能点」的原因：按 sessionId 记录，取代旧的全局 one-shot（第二个会话不再报）。 */
+const questionReadOnlyWarned = new Set<string>()
 
 /** 尾部节点读数只报一次：定位「作答气泡没出来 / 思考行不收不展」用，一次讲清现场。 */
 let tailKindsWarned = false
@@ -926,46 +945,15 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
   const inboxSnap = useSyncExternalStore(inboxSub, inboxGet, NO_INBOX)
 
   // 「等待审批」+「选择题卡」：官方两处都在输入框位（composer takeover / 面板），弹窗等价位置 = 底栏栈顶部。
-  // 数据面见 pending-approval.ts / pending-questions.ts（都是宿主公开只读面，缺席即不画）。
-  const approvalFace = view.pendingApproval
-  const approvalSub = useMemo(
-    () => approvalFace === null
-      ? NO_CARD_SUBSCRIBE
-      : (onChange: () => void): (() => void) => approvalFace.subscribe(onChange),
-    [approvalFace],
-  )
-  const approvalGet = useMemo(
-    () => approvalFace === null ? NO_APPROVAL : (): PendingApprovalFace | undefined => approvalFace.getSnapshot(),
-    [approvalFace],
-  )
-  const pendingApproval = useSyncExternalStore(approvalSub, approvalGet, NO_APPROVAL)
-  const questionFace = view.pendingQuestions
-  const questionSub = useMemo(
-    () => questionFace === null
-      ? NO_CARD_SUBSCRIBE
-      : (onChange: () => void): (() => void) => questionFace.subscribe(onChange),
-    [questionFace],
-  )
-  const questionGet = useMemo(
-    () => questionFace === null ? NO_QUESTIONS : (): PendingQuestionSet | null => questionFace.getSnapshot(),
-    [questionFace],
-  )
-  const pendingQuestions = useSyncExternalStore(questionSub, questionGet, NO_QUESTIONS)
+  // 数据面见 pending-approval.ts / pending-questions.ts：Capability 三态里只有 ready 才订阅，
+  // absent/invalid 走稳定空面（不伪造卡），原因在 view.diagnostics 里可查。
+  const approvalStore = useMemo(() => capabilitySubscription(view.pendingApproval, NO_APPROVAL), [view.pendingApproval])
+  const pendingApproval = useSyncExternalStore(approvalStore.subscribe, approvalStore.get, NO_APPROVAL)
+  const questionStore = useMemo(() => capabilitySubscription(view.pendingQuestions, NO_QUESTIONS), [view.pendingQuestions])
+  const pendingQuestions = useSyncExternalStore(questionStore.subscribe, questionStore.get, NO_QUESTIONS)
   // 题卡的**活体**（官方 PendingQuestion）：有它才有作答通道与倒计时；缺席时下面退回只读投影。
-  const liveQuestionFace = view.pendingQuestion
-  const liveSub = useMemo(
-    () => liveQuestionFace === null
-      ? NO_CARD_SUBSCRIBE
-      : (onChange: () => void): (() => void) => liveQuestionFace.subscribe(onChange),
-    [liveQuestionFace],
-  )
-  const liveGet = useMemo(
-    () => liveQuestionFace === null
-      ? NO_LIVE_QUESTION
-      : (): PendingQuestionFace | undefined => liveQuestionFace.getSnapshot(),
-    [liveQuestionFace],
-  )
-  const liveQuestion = useSyncExternalStore(liveSub, liveGet, NO_LIVE_QUESTION)
+  const liveStore = useMemo(() => capabilitySubscription(view.pendingQuestion, NO_LIVE_QUESTION), [view.pendingQuestion])
+  const liveQuestion = useSyncExternalStore(liveStore.subscribe, liveStore.get, NO_LIVE_QUESTION)
 
   // 折叠状态：turn → 已展开的 answerStep（官方 store 的 storedTurnProcessEntry，同语义）。
   const [openTurns, setOpenTurns] = useState<ReadonlyMap<number, number>>(() => new Map<number, number>())
@@ -1183,57 +1171,8 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
     }
     return best ?? undefined
   }, [turns])
-  // debug（临时）：诊断变化卡 / 交付卡 / 行内链接 / 两张待办卡的数据链到底缺在哪一环
-  const diagChatRef = useRef<unknown>(undefined)
-  const diagCardRef = useRef<unknown>(undefined)
-  useEffect(() => {
-    // 待办卡也参与判定：卡出现 / 消失时再打一行（否则刷新后卡不在时看不到任何读数）。
-    if (diagChatRef.current === chat && diagCardRef.current === pendingApproval) return
-    diagChatRef.current = chat
-    diagCardRef.current = pendingApproval
-    const turnsMap = turns as ReadonlyMap<unknown, unknown> | undefined
-    const face = turnsMap === undefined ? undefined : (turnsMap.get(lastTailTurn as never) ?? turnsMap.get(String(lastTailTurn)))
-    const deliverables = face === undefined ? undefined : (turnDeliverablesValue(face, 'deliverables') as Record<string, unknown> | undefined)
-    const mentionPaths = fileOpen === undefined ? undefined : collectFilePaths(order, store, turns)
-    // 逐 turn 安全展开（不触碰 data.keys/get 内部：宿主 data 可能是带 get 方法的普通对象，
-    // 调 .keys() 会崩；这里只走 turnDeliverablesValue 读 deliverables，逐条 try/catch 兜底）。
-    const turnsDetail = turnsMap === undefined ? [] : [...turnsMap.entries()].map(([k, f]) => {
-      try {
-        const dv = f === undefined ? undefined : (turnDeliverablesValue(f, 'deliverables') as Record<string, unknown> | undefined)
-        const changes = dv === undefined ? undefined : (dv as { changes?: { seq?: unknown } }).changes
-        const produced = dv === undefined ? undefined : (dv as { produced?: unknown[] }).produced
-        const presented = dv === undefined ? undefined : (dv as { presented?: unknown[] }).presented
-        return {
-          turn: k,
-          deliverKeys: dv === undefined ? 'none' : (typeof dv === 'object' && !Array.isArray(dv) ? Object.keys(dv) : Array.isArray(dv) ? 'array' : 'non-object'),
-          changesSeq: changes && typeof changes === 'object' && 'seq' in changes ? (changes as { seq: number }).seq : undefined,
-          producedLen: Array.isArray(produced) ? produced.length : undefined,
-          presentedLen: Array.isArray(presented) ? presented.length : undefined,
-        }
-      } catch {
-        return { turn: k, error: true }
-      }
-    })
-    console.log('[preview] diag', {
-      hasChat: chat !== undefined,
-      orderLen: order.length,
-      turns: turnsMap === undefined ? 'undefined' : `Map(${turnsMap.size})`,
-      turnKeySample: turnsMap === undefined ? [] : [...turnsMap.keys()].slice(0, 6),
-      lastTailTurn,
-      lastTailChangesSeq,
-      deliverablesKeys: deliverables === undefined ? 'none' : Object.keys(deliverables),
-      deliverFiles: deliverFiles.length,
-      onOpenFile: onOpenFile !== undefined,
-      mentionCount: mentionPaths === undefined ? 'no-fileOpen' : mentionPaths.length,
-      mentionSample: mentionPaths === undefined ? [] : mentionPaths.slice(0, 6),
-      // 两张待办卡的接线与当前值：刷新后卡不在时，用它一眼分清「没拿到服务」还是「快照确实空」。
-      approvalWired: view.pendingApproval !== null,
-      approvalNow: pendingApproval === undefined ? 'none' : pendingApproval.key,
-      questionsWired: view.pendingQuestions !== null,
-      questionsNow: pendingQuestions === null ? 'none' : pendingQuestions.callId,
-    })
-    console.log('[preview] turnsDetail', turnsDetail)
-  }, [chat, order, turns, lastTailTurn, lastTailChangesSeq, deliverFiles, onOpenFile, fileOpen, store, view, pendingApproval, pendingQuestions])
+  // 2026-12-10：删掉临时 `[preview] diag` console.log —— 它区分不了「没给服务」与「快照确实空」，
+  // 职责已由 openSessionView 的 view.diagnostics（Capability 的 absent/invalid 实测原因）接管。
   // 官方 TurnTailNodeView 的两个判定（操作行常显 / 分支可用）——按 order + 节点仓预计算。
   const tailFacts = useMemo(() => (keyed && store !== undefined
     ? buildTurnTailFacts({ order, store, lastTurn: lastTailTurn })
@@ -1354,6 +1293,7 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
           start: tt('chatHistoryStart'),
         },
         hasMore,
+        disabled: !view.canLoadOlder,
         loadingOlder: sessionSnap?.loadingOlder,
         historyLoadStatus: sessionSnap?.historyLoadStatus,
         historyInputHeld: props.historyScroll?.inputHeld,
@@ -1426,7 +1366,8 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
   // 仍按官方面板形态画（题 + 选项照出），只是不可点、没有底栏动作。
   const pendingQuestionsView = useMemo(
     () => pendingQuestions ?? pendingQuestionsFromNodes(order, key => store?.get(key)),
-    [pendingQuestions, order, store],
+    // 2026-12-10：chat 快照引用也进依赖 —— 宿主只换 nodes 不换 order 时兜底也要重算。
+    [pendingQuestions, order, store, chat],
   )
   const questionItems: readonly PendingQuestionItem[] | null =
     liveQuestion !== undefined ? liveQuestion.questions : pendingQuestionsView === null ? null : pendingQuestionsView.questions
@@ -1442,13 +1383,18 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
     if (liveQuestion !== undefined || questionCallId === undefined) return
     if (dismissedQuestionRef.current === questionCallId || revealedQuestionRef.current === questionCallId) return
     revealedQuestionRef.current = questionCallId
-    if (revealPendingQuestion?.(questionCallId) === true || questionReadOnlyWarned) return
-    questionReadOnlyWarned = true
+    if (revealPendingQuestion?.(questionCallId) === true || questionReadOnlyWarned.has(sessionId)) return
+    questionReadOnlyWarned.add(sessionId)
     console.info(`[dsh-plugin-core:session] 题面板只读（无活体载体）：`
       + `preview=${pendingQuestions === null ? 'chat 快照' : 'userQuestions 投影'}，state=${questionState ?? '—'}；`
       + '官方那边这张卡已经不在（refresh / 后台委托 / 宿主动过），任何客户端都没有可作答通道')
-  }, [liveQuestion, revealPendingQuestion, questionCallId, pendingQuestions, questionState])
-  const questionWiring = liveQuestion === undefined ? null : questionPanelWiring(liveQuestion)
+  }, [liveQuestion, revealPendingQuestion, questionCallId, pendingQuestions, questionState, sessionId])
+  // 绑 liveQuestion 引用：QuestionPanel 的 useEffect([subscribeCard]) 依赖它，
+  // 每渲染新建会让倒计时每秒的 force() 都退订重订一次（无谓抖动）。
+  const questionWiring = useMemo(
+    () => liveQuestion === undefined ? null : questionPanelWiring(liveQuestion),
+    [liveQuestion],
+  )
   // 用户在弹窗里关掉面板 ⇒ 面板整块消失（官方那边也是从 composer 上撤走），不退回只读、也不自动再放回来。
   const questionDismissed = liveQuestion === undefined
     && questionCallId !== undefined
@@ -1483,6 +1429,19 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
         }),
       )
   const hasCard = questionRow !== null || approvalRow !== null
+  // 2026-12-10：能力 absent/invalid 时给可见降级标记（不伪造卡、不静默）。
+  // 只在「该能力没接线/契约漂移」时显示；ready + 此刻无卡 = 正常，不打扰用户。
+  const degradedMarks = [
+    ...(view.pendingApproval.status !== 'ready' || capabilityDegraded(view.pendingApproval)
+      ? [h('span', { key: 'approval', className: 'dshpc-sv-probe' }, ' ⚠ ', tt('sessionDegradedApproval'))]
+      : []),
+    // 任一题卡能力异常都提示：活体非 ready 但投影 ready 时会画只读卡，没有作答通道，不能静默。
+    ...(view.pendingQuestion.status !== 'ready' || view.pendingQuestions.status !== 'ready'
+      || capabilityDegraded(view.pendingQuestion) || capabilityDegraded(view.pendingQuestions)
+      ? [h('span', { key: 'questions', className: 'dshpc-sv-probe' }, ' ⚠ ', tt('sessionDegradedQuestions'))]
+      : []),
+  ]
+  const degradedRow = degradedMarks.length === 0 ? null : h('div', { className: 'dshpc-sv-foot-degraded' }, ...degradedMarks)
 
   return h(Fragment, null,
     h(Modal, {
@@ -1505,12 +1464,13 @@ export function SessionViewModal(props: SessionViewModalProps): ReturnType<typeo
       headerActions: headActions,
       onClose,
       translate: tt,
-      // 官方那两处卡片周围没有分隔线 ⇒ 有卡时关掉弹窗底栏的顶线（否则卡上方多一条）。
-      footerDivider: !hasCard,
-      // 底栏纵向栈：题卡 / 审批卡（官方输入框接管位）+ 暂存输入框，都不随会话区滚动。
-      footer: onContinue === undefined && !hasCard ? undefined : h('div', { className: 'dshpc-sv-foot' },
+      // 官方那两处卡片周围没有分隔线 ⇒ 有卡 / 有降级标记时关掉弹窗底栏的顶线（否则上方多一条）。
+      footerDivider: !hasCard && degradedRow === null,
+      // 底栏纵向栈：题卡 / 审批卡（官方输入框接管位）+ 降级标记 + 暂存输入框，都不随会话区滚动。
+      footer: onContinue === undefined && !hasCard && degradedRow === null ? undefined : h('div', { className: 'dshpc-sv-foot' },
         questionRow,
         approvalRow,
+        degradedRow,
         // 暂存输入框：打字 → 确定 → onContinue 带话开分支跳官方视图。
         // 有待审批时**让位**给审批卡：官方是 composer 接管（ui-approval lib/client.js:470-477 注册到
         // `conversation.composer` 且不链到默认输入框）⇒ 卡下方不该再垫一个输入框。

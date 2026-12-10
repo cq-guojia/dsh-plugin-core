@@ -21,11 +21,13 @@
 //      「无活动通道」⇒ 归档会话一律走上面的 retain 主路，不搞冷读。
 
 import type {
+  Capability,
   ChatViewFace,
   ImageAttachmentRefLike,
   MessageImageLoader,
   ProjectionStoreFace,
   SessionBindingFace,
+  SessionDiagnostic,
   SessionSnapshotFace,
   SessionsFace,
   SnapshotFace,
@@ -34,9 +36,32 @@ import type {
 import { openPendingApproval, type PendingApprovalFace, type UiSessionFace } from './pending-approval.js'
 import { openLiveQuestion, openPendingQuestions, type PendingQuestionFace, type PendingQuestionSet, type UserQuestionPanelsFace } from './pending-questions.js'
 
+/**
+ * openSessionView 的入参（2026-12-10 契约重做）：对象形状，必填 `uiSession`。
+ * 为什么改对象：旧签名把 `uiSession` 放在第 5 个位置参数、可选且不传静默不画卡，
+ * 消费方普遍漏传。宿主 `uiSession` 是 Cordis 恒在服务（ui-session `super(ctx,'uiSession')`），
+ * 官方 ui-approval / ui-user-questions 都把它列为必需 inject ⇒ 这里也必填，漏传编译不过。
+ */
+export interface OpenSessionViewRequest {
+  readonly sessions: SessionsFace
+  readonly uiConversation: UiConversationFace
+  readonly sessionId: string
+  /** 宿主 `uiSession` 服务：审批与题卡活体的唯一数据源（见 pending-approval.ts）。 */
+  readonly uiSession: UiSessionFace
+  /** 写进宿主 retainedBy 的键；默认 `dsh-plugin-core`。 */
+  readonly retainSource?: string
+  /** 官方 `userQuestionPanels.reveal`（题卡收起后的召回口）；缺席 = 题卡只读。 */
+  readonly questionPanels?: UserQuestionPanelsFace
+}
+
 /** 弹窗数据源：已解析的 target 与向前翻页句柄；解析失败给 null。 */
 export interface SessionViewTarget {
   readonly target: SnapshotFace<ChatViewFace | undefined>
+  /**
+   * 宿主是否给了 `session.loadOlder`。hasMore=true 但这里为 false 时 UI 应禁用「加载更早」，
+   * 否则点了只会空转（2026-12-10 契约重做：能力显式化）。
+   */
+  readonly canLoadOlder: boolean
   /** 向前翻一页更早的历史（官方 loadOlder；未 open / 翻尽时官方自行空转）。 */
   loadOlder(): void
   readonly session: SnapshotFace<SessionSnapshotFace>
@@ -48,26 +73,21 @@ export interface SessionViewTarget {
    */
   readonly loadImage?: MessageImageLoader
   /**
-   * 「等待审批」在线请求面（`uiSession.sessionStatus` 派生；见 pending-approval.ts）。
-   * null = 调用方没给 uiSession / 宿主没这服务 ⇒ 弹窗不画审批卡。只在该会话**此刻真在等审批**时有值。
+   * 「等待审批」在线请求能力（uiSession.sessionStatus 派生）。
+   * ready + getSnapshot() === undefined = 此刻没在等审批；absent/invalid = 接线/契约问题，不画卡。
    */
-  readonly pendingApproval: SnapshotFace<PendingApprovalFace | undefined> | null
-  /**
-   * 待答题卡的**活体**（`uiSession.sessionStatus.pendingInteraction`，kind = 'question'）。
-   * 有值时题面板可作答（`answer()` 是官方面板同一条路）；null / 无值 ⇒ 退回下面的只读投影。
-   */
-  readonly pendingQuestion: SnapshotFace<PendingQuestionFace | undefined> | null
-  /**
-   * 「选择题卡」的只读兜底（官方 `userQuestions` 投影里的第一组待答问题）。
-   * null = 宿主没注册该投影；只在活体缺席时用于按官方面板形态只读渲染（有选项、不可点）。
-   */
-  readonly pendingQuestions: SnapshotFace<PendingQuestionSet | null> | null
+  readonly pendingApproval: Capability<PendingApprovalFace | undefined>
+  /** 待答题卡的活体能力（kind='question'）；ready 且无值 ⇒ 退回下面的只读投影。 */
+  readonly pendingQuestion: Capability<PendingQuestionFace | undefined>
+  /** 「选择题卡」的只读投影能力；只在活体缺席时按官方面板形态只读渲染。 */
+  readonly pendingQuestions: Capability<PendingQuestionSet | null>
   /**
    * 把官方题面板放回 composer（官方 `userQuestionPanels.reveal`）：题卡被收起后，载体会从
-   * `pendingInteraction` 上消失，调它一次就能回来，预览里的面板随之可作答。
-   * null = 调用方没给 `userQuestionPanels` 服务。
+   * `pendingInteraction` 上消失，调它一次就能回来。null = 调用方没给该服务。
    */
   readonly revealPendingQuestion: ((callId: string) => boolean) | null
+  /** 结构化诊断：能力缺席/失效的实测原因，供调用方展示或上报（替代临时 console.log）。 */
+  readonly diagnostics: readonly SessionDiagnostic[]
   /** 释放 sessions.retain 引用（弹窗关闭时必调；否则会话 scope 永不回收）。 */
   dispose(): void
 }
@@ -83,24 +103,19 @@ const EMPTY_INBOX_FACE: SnapshotFace<unknown> = {
 }
 
 /** 打开只读视图：物化 binding → 探测拉尾页 → 建 chat target。会话不可解析时返回 null。 */
-export function openSessionView(
-  sessions: SessionsFace,
-  uiConversation: UiConversationFace,
-  id: string,
-  /** retain 引用记进宿主 retainedBy 的键；默认 'dsh-plugin-core'。 */
-  retainSource: string = DEFAULT_RETAIN_SOURCE,
-  /** 宿主 `uiSession` 服务：给了才会接「等待审批」那条链（缺席 = 不渲染审批卡）。 */
-  uiSession?: UiSessionFace,
-  /**
-   * 宿主 `userQuestionPanels` 服务（外壳包 `ui-user-questions` 提供）。
-   * 只用一个动作：`reveal(sessionId, callId)` —— 官方题面板被收起后，把那张卡重新放回 composer，
-   * 顺便让它重新出现在 `sessionStatus.pendingInteraction` 上（于是预览里的面板就能作答）。
-   */
-  questionPanels?: UserQuestionPanelsFace,
-): SessionViewTarget | null {
+export function openSessionView(request: OpenSessionViewRequest): SessionViewTarget | null {
+  const { sessions, uiConversation, uiSession } = request
+  const id = request.sessionId
+  const retainSource = request.retainSource ?? DEFAULT_RETAIN_SOURCE
+  const questionPanels = request.questionPanels
+  const diagnostics: SessionDiagnostic[] = []
   const log = (level: 'warn' | 'info', msg: string, extra?: unknown): void => {
     if (level === 'warn') console.warn(`[dsh-plugin-core:session] ${msg}`, extra ?? '')
     else console.info(`[dsh-plugin-core:session] ${msg}`)
+  }
+  const diagnose = (d: SessionDiagnostic): void => {
+    diagnostics.push(d)
+    log(d.level, `[${d.scope}] ${d.code}（${id}）`, d.detail)
   }
   // retain 引用：用完必须 release（否则会话 scope 不会被回收）。
   let retainedRef: { release(): void } | null = null
@@ -165,6 +180,8 @@ export function openSessionView(
     conversation = uiConversation.binding(binding)
   } catch (err) {
     log('warn', 'openSessionView 返回 null：uiConversation.binding 抛错（binding 已取得，断点在 uiConversation 装配）', err)
+    // 2026-12-10 修：binding 已 retain 过，失败路径必须释放，否则 scope 永不回收。
+    releaseRef()
     return null
   }
   let target: SnapshotFace<ChatViewFace | undefined>
@@ -172,6 +189,7 @@ export function openSessionView(
     target = conversation.target('chat')
   } catch (err) {
     log('warn', "openSessionView 返回 null：conversation.target('chat') 抛错", err)
+    releaseRef()
     return null
   }
   log('info', `openSessionView 成功建立 target（${id}）；首屏 nodes 待订阅回填`)
@@ -186,33 +204,93 @@ export function openSessionView(
         { peek: (attachment: ImageAttachmentRefLike) => peekImageUrl?.call(uiConversation, id, attachment) },
       )
   // 两类「等用户表态」的卡最后接：都是只读公开面，缺席不影响上面的预览主路。
-  const pendingApproval = openPendingApproval(uiSession, id)
-  const pendingQuestion = openLiveQuestion(uiSession, id)
-  const pendingQuestions = openPendingQuestions(projections)
-  // 官方题面板被收起后只是「离座」，卡本身还在外壳里（waterfall 也没断）；`reveal` 是官方给的唯一回去的路。
-  const revealPendingQuestion: SessionViewTarget['revealPendingQuestion'] = questionPanels === undefined
-    ? null
-    : (callId: string): boolean => {
-        try {
-          return questionPanels.reveal(id, callId) === true
-        } catch (err) {
-          log('warn', `userQuestionPanels.reveal(${id}, ${callId}) 抛错`, err)
-          return false
-        }
+  // 每项能力都把 absent/invalid 收进 diagnostics —— 不再静默（旧契约漏传 uiSession 时零告警，
+  // 真机表现为「预览里没有审批卡」却查不到原因）。首拍之后漂移走 reportRuntime。
+  const reportRuntime = (scope: SessionDiagnostic['scope']) =>
+    (reason: string, observed: Readonly<Record<string, unknown>>): void => {
+      diagnose({ scope, level: 'warn', code: 'runtime-invalid', sessionId: id, detail: { reason, observed } })
+    }
+  // 审批与活体题卡读同一个 sessionStatus observable：共享一个底层 listener，避免每次 publish 双通知。
+  let statusSubscribe: ((listener: () => void) => () => void) | undefined
+  if (typeof uiSession?.sessionStatus?.subscribe === 'function') {
+    const listeners = new Set<() => void>()
+    let unsubscribe: (() => void) | null = null
+    statusSubscribe = (listener) => {
+      listeners.add(listener)
+      if (listeners.size === 1) {
+        unsubscribe = uiSession.sessionStatus.subscribe(() => {
+          for (const fn of [...listeners]) fn()
+        })
       }
-  if (pendingQuestions === null) {
-    log('warn', projections === undefined
-      ? `题卡未接线：session.projections 不存在（会话 ${id}）`
-      : `题卡未接线：projections 存在但 faceOf('userQuestions') 不可用（会话 ${id}）`)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) { unsubscribe?.(); unsubscribe = null }
+      }
+    }
+  }
+  const statusOptions = (scope: 'approval' | 'liveQuestion') => ({
+    ...(statusSubscribe === undefined ? {} : { subscribe: statusSubscribe }),
+    onRuntimeIssue: reportRuntime(scope),
+  })
+  const pendingApproval = openPendingApproval(uiSession, id, statusOptions('approval'))
+  const pendingQuestion = openLiveQuestion(uiSession, id, statusOptions('liveQuestion'))
+  const pendingQuestions = openPendingQuestions(projections, { onRuntimeIssue: reportRuntime('questionProjection') })
+  for (const [scope, cap] of [
+    ['approval', pendingApproval],
+    ['liveQuestion', pendingQuestion],
+    ['questionProjection', pendingQuestions],
+  ] as const) {
+    if (cap.status !== 'ready') {
+      diagnose({
+        scope,
+        level: 'warn',
+        code: cap.status === 'absent' ? 'capability-absent' : 'capability-invalid',
+        sessionId: id,
+        detail: cap.status === 'absent' ? { reason: cap.reason } : { reason: cap.reason, observed: cap.observed },
+      })
+    }
+  }
+  // 官方题面板被收起后只是「离座」，卡本身还在外壳里（waterfall 也没断）；`reveal` 是官方给的唯一回去的路。
+  let revealPendingQuestion: SessionViewTarget['revealPendingQuestion'] = null
+  if (questionPanels === undefined || questionPanels === null) {
+    diagnose({ scope: 'revealQuestion', level: 'info', code: 'capability-absent', sessionId: id, detail: { reason: 'no userQuestionPanels passed; question panel is read-only' } })
+  } else if (typeof questionPanels.reveal !== 'function') {
+    // 入参给了但形状错：不能接一个永远 false 的假能力，诊断里给实测形状。
+    diagnose({
+      scope: 'revealQuestion', level: 'warn', code: 'capability-invalid', sessionId: id,
+      detail: {
+        reason: 'userQuestionPanels.reveal is not a function',
+        observed: { type: typeof questionPanels.reveal, keys: Object.keys(questionPanels as object).slice(0, 12) },
+      },
+    })
+  } else {
+    revealPendingQuestion = (callId: string): boolean => {
+      try {
+        return questionPanels.reveal(id, callId) === true
+      } catch (err) {
+        reportRuntime('revealQuestion')('userQuestionPanels.reveal threw', { error: err instanceof Error ? err.message : String(err) })
+        return false
+      }
+    }
+  }
+  // loadOlder 缺席但 hasMore=true：按钮会画出来却点了空转 ⇒ 显式诊断 + canLoadOlder=false 供 UI 禁用。
+  // hasMore 在 session 的**快照面**上，不在 session 服务本体上，必须按官方 getSnapshot 读。
+  const canLoadOlder = typeof session.loadOlder === 'function'
+  let hasMore = false
+  try { hasMore = (session.getSnapshot?.() as SessionSnapshotFace | undefined)?.hasMore === true } catch { /* 快照未就绪时按无更多处理 */ }
+  if (!canLoadOlder && hasMore) {
+    diagnose({ scope: 'loadOlder', level: 'warn', code: 'capability-absent', sessionId: id, detail: { reason: 'hasMore=true but session.loadOlder is missing' } })
   }
   return {
     target,
+    canLoadOlder,
     session,
     inbox,
     pendingApproval,
     pendingQuestion,
     pendingQuestions,
     revealPendingQuestion,
+    diagnostics,
     ...(loadImage === undefined ? {} : { loadImage }),
     dispose: releaseRef,
     loadOlder(): void {

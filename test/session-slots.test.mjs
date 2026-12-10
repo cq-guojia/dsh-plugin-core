@@ -30,16 +30,19 @@ console.info = (message, ...rest) => {
 const noop = () => {}
 const snapshot = (value) => ({ getSnapshot: () => value, subscribe: () => noop })
 
-/** 假数据链：只要 SnapshotFace 三角色 + loadOlder / dispose（见 open-session-view.ts:36）。 */
+/** 假数据链：Capability 三态 + canLoadOlder + loadOlder / dispose（见 open-session-view.ts）。 */
+const readyCap = (value) => ({ status: 'ready', face: snapshot(value) })
 function fakeView(chat, session = {}, extra = {}) {
   return {
     target: snapshot(chat),
+    canLoadOlder: true,
     session: snapshot(session),
     inbox: snapshot(undefined),
-    pendingApproval: snapshot(undefined),
-    pendingQuestion: snapshot(undefined),
-    pendingQuestions: snapshot(null),
+    pendingApproval: readyCap(undefined),
+    pendingQuestion: readyCap(undefined),
+    pendingQuestions: readyCap(null),
     revealPendingQuestion: null,
+    diagnostics: [],
     loadOlder: noop,
     dispose: noop,
     ...extra,
@@ -240,6 +243,59 @@ test('末尾没有回复（order 最后不是 turn-tail）时底端槽回落到�
   const html = render({ bodyFooter: '底端汇总' })
   assert.equal(html.split('底端汇总').length, 2)
   assert.doesNotMatch(html, /data-turn-tail=/)
+})
+
+test('能力 ready 且不接 onContinue 时不渲染底栏（没有空标记）', () => {
+  const html = renderToStaticMarkup(h(SessionViewModal, {
+    sessionId: 'sess-abc-123',
+    view: fakeView(READY_CHAT, { openState: 'open', hasMore: false }),
+    onClose: noop,
+  }))
+  assert.doesNotMatch(html, /dshpc-sv-foot-degraded/)
+  assert.doesNotMatch(html, /审批状态未接入/)
+})
+
+test('能力 absent / invalid 时底栏给可见降级标记（不伪造卡）', () => {
+  const absent = { status: 'absent', reason: 'no uiSession' }
+  const invalid = { status: 'invalid', reason: 'not a Map', observed: {} }
+  for (const approvalCap of [absent, invalid]) {
+    const html = renderToStaticMarkup(h(SessionViewModal, {
+      sessionId: 'sess-abc-123',
+      view: fakeView(READY_CHAT, { openState: 'open', hasMore: false }, { pendingApproval: approvalCap }),
+      onClose: noop,
+    }))
+    assert.match(html, /dshpc-sv-foot-degraded/)
+    assert.match(html, /审批状态未接入/)
+    assert.doesNotMatch(html, /等待审批/, '能力没接线不得伪造审批卡')
+  }
+  const qInvalid = renderToStaticMarkup(h(SessionViewModal, {
+    sessionId: 'sess-abc-123',
+    view: fakeView(READY_CHAT, { openState: 'open', hasMore: false }, {
+      pendingQuestion: absent,
+      pendingQuestions: absent,
+    }),
+    onClose: noop,
+  }))
+  assert.match(qInvalid, /待答状态未接入/)
+  // 活体缺席但投影 ready（会画只读卡）也必须提示：这张卡没有作答通道。
+  const qLiveAbsent = renderToStaticMarkup(h(SessionViewModal, {
+    sessionId: 'sess-abc-123',
+    view: fakeView(READY_CHAT, { openState: 'open', hasMore: false }, {
+      pendingQuestion: absent,
+      pendingQuestions: readyCap(null),
+    }),
+    onClose: noop,
+  }))
+  assert.match(qLiveAbsent, /待答状态未接入/)
+  // 首拍 ready 后运行时漂移：也要降级，不能继续按「此刻没卡」静默。
+  const degradedApproval = { ...readyCap(undefined), isDegraded: () => true, onDegradedChange: () => noop }
+  const qRuntime = renderToStaticMarkup(h(SessionViewModal, {
+    sessionId: 'sess-abc-123',
+    view: fakeView(READY_CHAT, { openState: 'open', hasMore: false }, { pendingApproval: degradedApproval }),
+    onClose: noop,
+  }))
+  assert.match(qRuntime, /审批状态未接入/)
+  assert.doesNotMatch(qRuntime, /等待审批/)
 })
 
 

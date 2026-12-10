@@ -183,7 +183,7 @@ export function TaskEditor(props: { name: string; setName: (v: string) => void }
 
 ### session——只读会话预览
 
-- `openSessionView(sessions, uiConversation, sessionId, mountId)` 建数据链拿到 `view`（不可解析返回 `null`），交给 `SessionViewModal`，关闭时记得 `view.dispose()`。
+- `openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource?, questionPanels? })` 建数据链拿到 `view`（不可解析返回 `null`）：`uiSession` 是宿主恒在服务、必填，审批卡 / 题卡活体都从它读；交给 `SessionViewModal`，关闭时记得 `view.dispose()`。
 - 渲染与官方会话页同构：用户 / 助手轮次、工具卡、思考块、变更文件、权限卡。
 - 归档态实时跟随、不用调用方传：核心订阅官方工作区快照，弹窗开着期间归档徽标与「继续对话」会跟着变；归档会话同样可读。
 - 「继续对话」始终保留：未归档直跳官方会话区，已归档先开分支并弹确认框（可以取消）。

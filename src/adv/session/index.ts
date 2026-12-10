@@ -11,7 +11,7 @@
 // 经 onContinue 由调用方完成 fork + host 侧 agent.send 起轮次 + 跳转。
 //
 // 使用：
-//   const view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')
+//   const view = openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource: 'dsh-task-reminder' })
 //   if (view !== null) {
 //     h(SessionViewModal, {
 //       sessionId, view, onClose: () => { view.dispose(); setOpen(false) },
@@ -21,6 +21,15 @@
 //     })
 //   }
 export { SessionViewModal, type SessionViewModalProps } from './SessionViewModal.js'
+export {
+  capabilityAbsent,
+  capabilityDegraded,
+  capabilityFace,
+  capabilityInvalid,
+  capabilityReady,
+  capabilitySubscribe,
+  createRuntimeDegradation,
+} from './faces.js'
 export { ALIGNED_HOST_VERSION } from './official-classes.js'
 export { ChangedFileDiff } from './mirror/ChangedFileDiff.js'
 export type { ChangedFileReviewLocator } from './mirror/ChangedFilesCard.js'
@@ -28,6 +37,7 @@ export { openSessionReview, type OpenSessionReviewOptions } from './open-review.
 export {
   DEFAULT_RETAIN_SOURCE,
   openSessionView,
+  type OpenSessionViewRequest,
   type SessionViewTarget,
 } from './open-session-view.js'
 export {
@@ -53,6 +63,10 @@ export {
 export { QuestionPanel, type QuestionPanelProps } from './mirror/QuestionPanel.js'
 export type {
   AssistantBlockLike,
+  Capability,
+  CapabilityAbsent,
+  CapabilityInvalid,
+  CapabilityReady,
   ChatNodeFace,
   ChatNodeStoreFace,
   ChatViewFace,
@@ -64,7 +78,10 @@ export type {
   PendingAttachmentFace,
   PendingSubmissionFace,
   ProjectionStoreFace,
+  RuntimeDegradation,
+  RuntimeIssueReporter,
   SessionBindingFace,
+  SessionDiagnostic,
   SessionSnapshotFace,
   SessionsFace,
   SnapshotFace,

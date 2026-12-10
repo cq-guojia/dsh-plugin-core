@@ -122,7 +122,7 @@ export function ChatOlderButton(props) {
         className: officialClass('ChatView', 'older') ?? '',
         'data-chat-history': props.historyLoadStatus,
         // shortcut: 官方 :254 另有 ref={scroll.historyEdgeRef} 滚动锚点，只读预览无 scroll controller。
-    }, h('button', { type: 'button', disabled: !props.hasMore, onClick: props.onClick }, CHAT_HISTORY_STATES.map(state => h('span', {
+    }, h('button', { type: 'button', disabled: !props.hasMore || props.disabled === true, onClick: props.onClick }, CHAT_HISTORY_STATES.map(state => h('span', {
         key: state,
         'aria-hidden': state !== current,
         className: state === current ? undefined : officialClass('ChatView', 'historyHidden') ?? undefined,

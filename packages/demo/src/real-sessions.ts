@@ -131,7 +131,7 @@ export interface SessionHostContext {
 
 let sessionsService: SessionsServiceLike | null = null
 let uiConversationService: UiConversationLike | null = null
-/** 「等待审批」数据面（官方 uiSession.sessionStatus）；缺席 = 弹窗不画审批卡。 */
+/** 「等待审批」数据面（官方 uiSession.sessionStatus，宿主恒在的服务）；缺席 = demo 还没接到，不打开预览。 */
 let uiSessionService: UiSessionFace | null = null
 /** 官方题面板的「放回座位」入口（userQuestionPanels.reveal）；缺席 = 题卡只读。 */
 let questionPanelsService: UserQuestionPanelsFace | null = null
@@ -142,15 +142,16 @@ const RETAIN_SOURCE = 'dsh-plugin-core-demo'
 
 /** 打开真实只读视图（retain → binding → target）；服务未就位或会话不可解析时 null。 */
 export function openRealSessionView(sessionId: string): SessionViewTarget | null {
-  if (sessionsService === null || uiConversationService === null) return null
-  return openSessionView(
-    sessionsService as unknown as SessionsFace,
-    uiConversationService as unknown as UiConversationFace,
+  // 2026-12-10：uiSession 是必填契约，服务没接到就不打开预览（不再静默开一张无审批卡的空壳）。
+  if (sessionsService === null || uiConversationService === null || uiSessionService === null) return null
+  return openSessionView({
+    sessions: sessionsService as unknown as SessionsFace,
+    uiConversation: uiConversationService as unknown as UiConversationFace,
     sessionId,
-    RETAIN_SOURCE,
-    uiSessionService ?? undefined,
-    questionPanelsService ?? undefined,
-  )
+    uiSession: uiSessionService,
+    retainSource: RETAIN_SOURCE,
+    ...(questionPanelsService === null ? {} : { questionPanels: questionPanelsService }),
+  })
 }
 
 /** 真实 fork（官方 ISessions.fork；不带 atSeq = 最新已完成 turn 前缀）。 */
@@ -187,7 +188,7 @@ export function connectRealSessions(ctx: SessionHostContext): void {
     pull()
     list.subscribe(pull)
   })
-  // 单独 inject：uiSession 缺席（老宿主）时只丢「等待审批」这条链，不影响会话列表与预览主路。
+  // 单独 inject：uiSession 是宿主恒在的服务（ui-session 注册名硬编码），接到之前不打开预览。
   ctx.inject(['uiSession'], (sub: unknown) => {
     const uiSession = (sub as Record<string, unknown>).uiSession
     if (uiSession !== undefined && uiSession !== null) uiSessionService = uiSession as UiSessionFace

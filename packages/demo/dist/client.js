@@ -977,6 +977,8 @@ var DICT = {
     sessionImagePreview: "\u539F\u56FE\u9884\u89C8",
     sessionImageClosePreview: "\u5173\u95ED\u539F\u56FE\u9884\u89C8",
     sessionProbeStyle: "\u5B98\u65B9\u6837\u5F0F\u672A\u547D\u4E2D\uFF08\u5F53\u524D\u4E3A\u81EA\u7ED8\u56DE\u9000\uFF09",
+    sessionDegradedApproval: "\u5BA1\u6279\u72B6\u6001\u672A\u63A5\u5165\uFF08\u8BE5\u4F1A\u8BDD\u6B64\u523B\u7684\u5BA1\u6279\u4FE1\u606F\u4E0D\u53EF\u7528\uFF09",
+    sessionDegradedQuestions: "\u5F85\u7B54\u72B6\u6001\u672A\u63A5\u5165\uFF08\u9898\u5361\u4EC5\u80FD\u53EA\u8BFB\uFF09",
     taskbarLabel: "\u540E\u53F0\u4EFB\u52A1",
     taskbarCount: "{n} \u4E2A\u8FD0\u884C\u4E2D",
     taskbarEmpty: "\u6682\u65E0\u540E\u53F0\u4EFB\u52A1",
@@ -1562,6 +1564,8 @@ var DICT = {
     sessionImagePreview: "Original image preview",
     sessionImageClosePreview: "Close original image preview",
     sessionProbeStyle: "Official styles not matched (using the self-drawn fallback)",
+    sessionDegradedApproval: "Approval status unavailable (no live approval data for this session)",
+    sessionDegradedQuestions: "Pending-question status unavailable (question panel is read-only)",
     taskbarLabel: "Background tasks",
     taskbarCount: "{n} running",
     taskbarEmpty: "No background tasks",
@@ -59055,6 +59059,64 @@ function connectFileServices(ctx) {
 // dist/adv/session/SessionViewModal.js
 var import_react93 = require("react");
 
+// dist/adv/session/faces.js
+function capabilityReady(face, degradation) {
+  if (degradation === void 0)
+    return { status: "ready", face };
+  return {
+    status: "ready",
+    face,
+    isDegraded: degradation.isDegraded,
+    onDegradedChange: degradation.onDegradedChange
+  };
+}
+function capabilityAbsent(reason) {
+  return { status: "absent", reason };
+}
+function capabilityInvalid(reason, observed) {
+  return { status: "invalid", reason, observed };
+}
+function createRuntimeDegradation(onIssue) {
+  const listeners = /* @__PURE__ */ new Set();
+  let degraded = false;
+  let lastReason = "";
+  return {
+    isDegraded: () => degraded,
+    onDegradedChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    mark(reason, observed) {
+      if (degraded && reason === lastReason)
+        return;
+      degraded = true;
+      lastReason = reason;
+      onIssue?.(reason, observed);
+      queueMicrotask(() => {
+        for (const listener of [...listeners])
+          listener();
+      });
+    }
+  };
+}
+function capabilityDegraded(cap) {
+  return cap.status === "ready" && cap.isDegraded?.() === true;
+}
+function capabilitySubscribe(cap, onChange) {
+  if (cap.status !== "ready")
+    return () => {
+    };
+  const offFace = cap.face.subscribe(onChange);
+  const offDegraded = cap.onDegradedChange?.(onChange) ?? (() => {
+  });
+  return () => {
+    offDegraded();
+    offFace();
+  };
+}
+
 // dist/adv/session/mirror/ChatView.js
 var import_react67 = require("react");
 
@@ -59562,7 +59624,7 @@ function ChatGroupSeatMirror(props) {
 }
 
 // dist/adv/session/session-css.generated.js
-var SESSION_CSS = "/* \u4F1A\u8BDD\u9884\u89C8\uFF08SessionViewModal\uFF09\u81EA\u7ED8\u6837\u5F0F\uFF1A\u53EA\u88C5\u672C\u5305\u81EA\u5DF1\u7684\u7EC4\u4EF6\uFF08\u6682\u5B58\u8F93\u5165\u533A / fork / \u63A2\u9488\u7B49\uFF09\n   + \u4E24\u4E2A\u7A33\u5B9A\u94A9\u5B50\u7C7B\uFF08dshpc-sv-frame / dshpc-sv-scroll\uFF09\u3002\n   \u5DF2\u5220\uFF1AChangedFiles \u5361\u4E0E FileDiff \u7684\u5168\u90E8\u81EA\u7ED8\u89C4\u5219\uFF082026-10-24\uFF09\u2014\u2014\u5B98\u65B9 ChangedFiles /\n   FileDiff \u6A21\u5757\u7C7B\u7531 officialClass() \u8FD0\u884C\u65F6\u53D1\u73B0\u5E76\u6302\u5728\u5143\u7D20\u4E0A\uFF0C\u672C\u5305\u4E0D\u518D\u6709\u4E00\u884C\u515C\u5E95\u3002\n   \u26A0\uFE0F 2026-10-23 \u8D77\u4E0D\u518D\u6709\u5B98\u65B9\u7C7B\u515C\u5E95\uFF1A\u955C\u50CF\u5B98\u65B9\u7EC4\u4EF6\u7684\u5143\u7D20\u4E00\u5F8B\u6302\u5B98\u65B9 CSS-module \u7C7B\u540D\n   \uFF08officialClass() \u8FD0\u884C\u65F6\u53D1\u73B0\uFF0C\u53D6\u4E0D\u5230 = \u7A7A\u7C7B\u3001\u88F8\u7ED3\u6784\u4E0D\u767D\u5C4F\uFF09\u2014\u2014\u672C\u5305\u53EA\u8DD1 DSH \u5BBF\u4E3B\u3001\u5B98\u65B9\u6837\u5F0F\u5FC5\u5728\u573A\uFF0C\n   \u81EA\u7ED8\u4E00\u4E00\u5BF9\u5E94\u662F\u6B7B\u4EE3\u7801\u3002\u8981\u6539\u5B98\u65B9\u89C2\u611F\u8D70 token \u8986\u76D6 / \u53CC\u7C7B\u540D\u94A9\u5B50\uFF08\u89C1 ChatView.ts \u5934\u6CE8\uFF09\uFF0C\u522B\u5728\u8FD9\u52A0\u515C\u5E95\u3002\n   \u7C7B\u540D\u56FA\u5B9A dshpc-sv-*\uFF1B\u989C\u8272\u4E00\u5F8B\u8D70 --dshpc-* token\uFF08\u660E\u6697\u81EA\u9002\u5E94\uFF09\u3002\n   \u5916\u58F3\uFF08\u906E\u7F69 / \u9762\u677F / \u5934\u90E8 / \u5173\u95ED\u94AE\uFF09= \u6838\u5FC3 Modal\uFF08size lg\uFF09\u3002 */\n/* \u4F1A\u8BDD\u533A = \u666E\u901A\u7EB5\u5411\u6D41\uFF1A\u4E0D\u8BBE\u9AD8\u5EA6\u3001\u4E0D\u81EA\u5DF1\u6EDA\uFF08\u6EDA\u52A8\u4E0E\u5185\u8DDD\u5F52\u6838\u5FC3 Modal body\uFF0C\u7528\u6237 2026-10-22 \u53E3\u5F84\uFF09\u3002 */\n.dshpc-sv{display:flex;flex-direction:column;min-width:0;gap:10px}\n\n/* \u6B63\u6587\u4E24\u7AEF\u63D2\u69FD\uFF1A\u53EA\u7ED9\u5E03\u5C40\uFF08\u5BBD\u5EA6\u4E0D\u88AB\u5185\u5BB9\u6491\u7834\uFF09\uFF0C\u80CC\u666F / \u8FB9\u6846 / \u5706\u89D2 / \u9634\u5F71\u5F52\u8C03\u7528\u65B9\u81EA\u5DF1\u3002\n   \u4E0D\u4F20\u65F6\u4E0D\u6E32\u67D3\u5143\u7D20 \u21D2 \u4E0D\u4F1A\u591A\u51FA\u4E00\u4E2A 10px gap\u3002\n   \u9876\u7AEF\u69FD**\u81EA\u5E26\u56FA\u5B9A\u4E0B\u8FB9\u8DDD**\uFF1A\u76F8\u90BB\u9879\u81EA\u5DF1\u7684 margin \u5404\u4E0D\u76F8\u540C\uFF08turn-trigger / \u7528\u6237\u6C14\u6CE1 / \u63D0\u793A\u6761\uFF09\uFF0C\n   \u9760\u5B83\u7B97\u95F4\u8DDD\u4F1A\u6F02\uFF1B\u8FD9\u91CC\u4E00\u6761\u89C4\u5219\u5B9A\u6B7B\uFF0C\u8981\u8C03\u53EA\u52A8\u8FD9\u4E00\u4E2A\u503C\u3002\n   \u5E95\u7AEF\u69FD\u5728 TurnTailNodeView \u7684 tailSlot \u91CC\uFF0C\u4E0A\u4E0B\u95F4\u8DDD\u7531\u8BE5 root \u7684 gap \u8D1F\u8D23\u3002 */\n.dshpc-sv-body-header,.dshpc-sv-body-footer{min-width:0}\n\n.dshpc-sv-body-header{margin-bottom:var(--dshpc-space-3)}\n\n/* \u5B98\u65B9\u6837\u5F0F\u672A\u547D\u4E2D\u65F6\u7684\u53EF\u89C1\u63A2\u9488\uFF08\u6302\u5728\u5934\u90E8\u526F\u6807\u9898\u884C\uFF0C\u4E0D\u5360\u6B63\u6587\uFF09\u3002 */\n.dshpc-sv-probe{font-size:var(--dshpc-font-xs);color:var(--dshpc-warning)}\n\n/* \u5934\u90E8\u5F52\u6863\u6807\u8BC6\uFF08\u5B98\u65B9\u5F52\u6863\u56FE\u6807 + \u300C\u5DF2\u5F52\u6863\u300D\uFF09\u3002 */\n.dshpc-sv-archived{display:inline-flex;align-items:center;gap:4px;font-size:var(--dshpc-font-xs);font-weight:400;color:var(--dshpc-fg-3)}\n\n/* \u5185\u8DDD\u4E0E\u6EDA\u52A8\u5168\u90E8\u8BA9\u7ED9\u6838\u5FC3 Modal body \u21D2 \u8FD9\u91CC\u628A\u5B98\u65B9 ChatView.frame / scroll \u7684\u5185\u8DDD\u3001\n   overflow\u3001\u9AD8\u5EA6\u4E00\u5F8B\u5F52\u96F6\uFF08\u53CC\u7C7B\u540D 0,2,0 \u538B\u8FC7 CSS module\uFF0C\u4E0D\u9760\u6CE8\u5165\u987A\u5E8F\uFF09\u3002\n   \u26A0\uFE0F \u5FC5\u987B\u540C\u65F6\u628A flex \u6536\u6389\uFF1A\u5B98\u65B9 scroll \u662F flex:1\uFF08basis=0\uFF09\uFF0C\u5728**\u81EA\u52A8\u9AD8**\u7684\u5BB9\u5668\u91CC\u4F1A\u628A\n   \u4F1A\u8BDD\u533A\u538B\u6210 0 \u9AD8 \u2014\u2014 \u8FD9\u6B63\u662F\u300C\u5185\u5BB9\u81EA\u7BA1\u9AD8\u5EA6\u300D\u7684\u8001\u6BDB\u75C5\uFF0C\u522B\u518D\u653E\u56DE\u6765\u3002 */\n.dshpc-sv-frame.dshpc-sv-frame{padding-top:0;padding-bottom:0;}\n\n/* \u5B98\u65B9\u7EC4\u4EF6\u62FF --dsw-alias-bg-base \u505A sticky \u906E\u6321\u5E95\uFF08\u601D\u8003\u884C\u5C55\u5F00\u5934\u7B49\uFF09\uFF0C\u53D6\u503C\u662F\u5BBF\u4E3B app\n   \u5168\u5C40\u57FA\u5E95\u8272\uFF0C\u4E0E\u5F39\u7A97\u9762\u677F\u5E95\u4E0D\u540C\u5C42 \u21D2 \u4F1A\u8BDD\u533A\u5185\u6539\u6307\u5411\u5F39\u7A97\u9762\u677F\u5E95\uFF08\u80CC\u666F\u4FDD\u7559\u3001\u989C\u8272\u8D34\u5408\uFF09\u3002 */\n.dshpc-sv-frame.dshpc-sv-frame{--dsw-alias-bg-base:var(--dshpc-surface-1);}\n\n.dshpc-sv-scroll.dshpc-sv-scroll{padding:0;overflow:visible;height:auto;max-height:none;flex:none;}\n\n/* \u4F1A\u8BDD\u533A\u4FDD\u5E95\uFF1A\u9AD8\u5EA6\u7531\u5185\u5BB9\u51B3\u5B9A\uFF08\u6491\u5F00\u7531 Modal body \u6EDA\uFF09\u3002 */\n.dshpc-sv-chat{flex:none;min-height:0;}\n\n\n.dshpc-sv-assistant{align-self:stretch;font-size:var(--dshpc-font-lg);line-height:1.7;word-break:break-word;}\n\n.dshpc-sv-image{align-self:flex-start;font-size:var(--dshpc-font-sm);color:var(--dshpc-fg-3);border:1px dashed var(--dshpc-border);border-radius:var(--dshpc-radius-sm);padding:4px 10px;}\n\n/* \u5DE5\u5177\u5361\u6839\uFF08SessionViewModal legacy \u515C\u5E95\u6E32\u67D3\u76F4\u63A5\u7528\uFF1B\u6B63\u5E38 keyed \u8DEF\u5F84\u4E00\u5F8B\u6302\u5B98\u65B9 ToolRow \u7C7B\uFF09\u3002 */\n.dshpc-sv-tool{flex-direction:column;display:flex;}\n\n.dshpc-sv-notice{align-self:center;font-size:var(--dshpc-font-sm);color:var(--dshpc-fg-3);padding:2px 8px;}\n\n\n.dshpc-sv-forkerr{margin:0;font-size:var(--dshpc-font-lg);line-height:var(--dshpc-line-lg);color:var(--dshpc-danger);word-break:break-word;}\n\n.dshpc-sv-forktext{margin:0;font-size:var(--dshpc-font-sm);line-height:var(--dshpc-line-sm);color:var(--dshpc-fg-2);}\n\n/* \u2500\u2500 \u6682\u5B58\u8F93\u5165\u533A\uFF08\u671F4\uFF1A\u6253\u5B57 \u2192 \u786E\u5B9A \u2192 fork \u5E26\u8BDD\u8DF3\u5B98\u65B9\u89C6\u56FE\uFF09\u2500\u2500 */\n.dshpc-sv-composer{flex:1;display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;}\n\n.dshpc-sv-composer textarea{flex:1;min-width:0;resize:none;font:inherit;font-size:var(--dshpc-font-lg);line-height:var(--dshpc-line-lg);color:var(--dshpc-fg);background:var(--dshpc-surface-2);border:1px solid var(--dshpc-border);border-radius:var(--dshpc-radius-md);padding:8px 12px;min-height:40px;max-height:120px;}\n\n.dshpc-sv-composer textarea:focus-visible{outline:2px solid var(--dshpc-focus);outline-offset:-1px;}\n\n.dshpc-sv-composer-hint{flex:none;font-size:var(--dshpc-font-xs);color:var(--dshpc-fg-3);padding-bottom:10px;white-space:nowrap;}\n/* \u5F39\u7A97\u5E95\u680F\u7EB5\u5411\u6808\uFF1A\u5BA1\u6279\u5361 + \u6682\u5B58\u8F93\u5165\u6846\uFF08Modal footer \u672C\u8EAB\u662F\u6A2A\u5411 flex\uFF0C\u4E24\u5757\u5FC5\u987B\u53E0\u8D77\u6765\uFF09\u3002 */\n.dshpc-sv-foot{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px;}\n\n/* \u5BA1\u6279\u5361\u5916\u58F3\uFF08\u5B98\u65B9 ui-approval \u7684 ApprovalPanel\uFF09\uFF1A\u7C7B\u540D\u5168\u6302\u5B98\u65B9 module\uFF0C\u8FD9\u91CC\u53EA\u8865\u5B98\u65B9\u4F1A\u8BDD body\n   \uFF08ui-conversation 0.2.2-rc.1 \u7684 .body / .embeddedBody\uFF09\u624D\u6709\u7684\u4E24\u4E2A\u5E03\u5C40\u53D8\u91CF\u2014\u2014\u5F39\u7A97\u91CC\u6CA1\u6709\u90A3\u5C42\uFF0C\n   \u7F3A\u4E86\u5B98\u65B9 padding / max-width \u6574\u6761\u58F0\u660E\u5931\u6548\u3002\u7528\u6237\u53E3\u5F84\u300C\u548C\u5B98\u65B9\u4E00\u6A21\u4E00\u6837\u300D= \u5361\u7247\u5360\u6EE1\u3001\u4E0D\u989D\u5916\u7F29\u8FDB\uFF0C\n   \u6545 content-width \u7ED9 100%\uFF08\u5B98\u65B9 920 \u4E0A\u9650\u4F1A\u628A 1120 \u5BBD\u7684\u5F39\u7A97\u5939\u7A84\uFF09\uFF0Cclearance \u53D6 -16px \u62B5\u6D88\u5B98\u65B9\n   calc(var(--dsh-composer-side-clearance) + 16px) \u90A3 16px \u2014\u2014 \u5F39\u7A97\u7684\u7559\u767D\u7531 Modal footer \u81EA\u5DF1\u51FA\u3002 */\n/* \u5361\u7247\u56DB\u5468\u7559\u767D\u5BF9\u9F50\uFF1A\u5F39\u7A97\u5E95\u680F\u5185\u8DDD 18px = \u5361\u7247\u5DE6\u53F3\u7559\u767D\uFF1B\u4E0B\u65B9 = 18 - |margin-bottom| + \u5B98\u65B9 root \u7684 12px\uFF0C\n   \u53D6 -12px \u65F6\u4E0B\u65B9\u540C\u4E3A 18px\uFF08\u4E0E\u5DE6\u53F3\u7B49\u8DDD\uFF09\u3002\u60F3\u66F4\u8D34\u5E95\u90E8\u5C31\u628A -12px \u8C03\u5927\uFF08\u4E0B\u9650 -18px = \u5B98\u65B9\u90A3 12px\uFF09\u3002 */\n.dshpc-sv-approval{--dsh-chat-content-width:100%;--dsh-composer-side-clearance:-16px;--dsh-composer-text-max-height:336px;flex:none;display:flex;flex-direction:column;margin-bottom:-12px;}\n\n/* \u9898\u76EE\u9762\u677F\u5916\u58F3\uFF08\u5B98\u65B9 ui-user-questions \u7684 QuestionComposer\uFF09\uFF1A\u540C\u4E0A\uFF0C\u7C7B\u540D\u5168\u6302\u5B98\u65B9 module\uFF0C\n   \u8FD9\u91CC\u53EA\u8865\u4F1A\u8BDD body \u624D\u6709\u7684\u5E03\u5C40\u53D8\u91CF\u3002\u5B98\u65B9 .frame \u7684 padding \u662F 6px calc(clearance+16px) 10px \u21D2\n   clearance \u53D6 -16px \u540E\u5DE6\u53F3\u5F52\u96F6\u3001\u4E0A\u4E0B\u5404 6/10px\uFF1B\u4E0B\u65B9\u518D\u6536\u56DE 10px\uFF0C\u4E0E\u5DE6\u53F3\u7559\u767D\u540C\u5BBD\uFF0818px\uFF09\u3002 */\n.dshpc-sv-question{--dsh-chat-content-width:100%;--dsh-composer-side-clearance:-16px;flex:none;display:flex;flex-direction:column;margin-bottom:-10px;}\n";
+var SESSION_CSS = "/* \u4F1A\u8BDD\u9884\u89C8\uFF08SessionViewModal\uFF09\u81EA\u7ED8\u6837\u5F0F\uFF1A\u53EA\u88C5\u672C\u5305\u81EA\u5DF1\u7684\u7EC4\u4EF6\uFF08\u6682\u5B58\u8F93\u5165\u533A / fork / \u63A2\u9488\u7B49\uFF09\n   + \u4E24\u4E2A\u7A33\u5B9A\u94A9\u5B50\u7C7B\uFF08dshpc-sv-frame / dshpc-sv-scroll\uFF09\u3002\n   \u5DF2\u5220\uFF1AChangedFiles \u5361\u4E0E FileDiff \u7684\u5168\u90E8\u81EA\u7ED8\u89C4\u5219\uFF082026-10-24\uFF09\u2014\u2014\u5B98\u65B9 ChangedFiles /\n   FileDiff \u6A21\u5757\u7C7B\u7531 officialClass() \u8FD0\u884C\u65F6\u53D1\u73B0\u5E76\u6302\u5728\u5143\u7D20\u4E0A\uFF0C\u672C\u5305\u4E0D\u518D\u6709\u4E00\u884C\u515C\u5E95\u3002\n   \u26A0\uFE0F 2026-10-23 \u8D77\u4E0D\u518D\u6709\u5B98\u65B9\u7C7B\u515C\u5E95\uFF1A\u955C\u50CF\u5B98\u65B9\u7EC4\u4EF6\u7684\u5143\u7D20\u4E00\u5F8B\u6302\u5B98\u65B9 CSS-module \u7C7B\u540D\n   \uFF08officialClass() \u8FD0\u884C\u65F6\u53D1\u73B0\uFF0C\u53D6\u4E0D\u5230 = \u7A7A\u7C7B\u3001\u88F8\u7ED3\u6784\u4E0D\u767D\u5C4F\uFF09\u2014\u2014\u672C\u5305\u53EA\u8DD1 DSH \u5BBF\u4E3B\u3001\u5B98\u65B9\u6837\u5F0F\u5FC5\u5728\u573A\uFF0C\n   \u81EA\u7ED8\u4E00\u4E00\u5BF9\u5E94\u662F\u6B7B\u4EE3\u7801\u3002\u8981\u6539\u5B98\u65B9\u89C2\u611F\u8D70 token \u8986\u76D6 / \u53CC\u7C7B\u540D\u94A9\u5B50\uFF08\u89C1 ChatView.ts \u5934\u6CE8\uFF09\uFF0C\u522B\u5728\u8FD9\u52A0\u515C\u5E95\u3002\n   \u7C7B\u540D\u56FA\u5B9A dshpc-sv-*\uFF1B\u989C\u8272\u4E00\u5F8B\u8D70 --dshpc-* token\uFF08\u660E\u6697\u81EA\u9002\u5E94\uFF09\u3002\n   \u5916\u58F3\uFF08\u906E\u7F69 / \u9762\u677F / \u5934\u90E8 / \u5173\u95ED\u94AE\uFF09= \u6838\u5FC3 Modal\uFF08size lg\uFF09\u3002 */\n/* \u4F1A\u8BDD\u533A = \u666E\u901A\u7EB5\u5411\u6D41\uFF1A\u4E0D\u8BBE\u9AD8\u5EA6\u3001\u4E0D\u81EA\u5DF1\u6EDA\uFF08\u6EDA\u52A8\u4E0E\u5185\u8DDD\u5F52\u6838\u5FC3 Modal body\uFF0C\u7528\u6237 2026-10-22 \u53E3\u5F84\uFF09\u3002 */\n.dshpc-sv{display:flex;flex-direction:column;min-width:0;gap:10px}\n\n/* \u6B63\u6587\u4E24\u7AEF\u63D2\u69FD\uFF1A\u53EA\u7ED9\u5E03\u5C40\uFF08\u5BBD\u5EA6\u4E0D\u88AB\u5185\u5BB9\u6491\u7834\uFF09\uFF0C\u80CC\u666F / \u8FB9\u6846 / \u5706\u89D2 / \u9634\u5F71\u5F52\u8C03\u7528\u65B9\u81EA\u5DF1\u3002\n   \u4E0D\u4F20\u65F6\u4E0D\u6E32\u67D3\u5143\u7D20 \u21D2 \u4E0D\u4F1A\u591A\u51FA\u4E00\u4E2A 10px gap\u3002\n   \u9876\u7AEF\u69FD**\u81EA\u5E26\u56FA\u5B9A\u4E0B\u8FB9\u8DDD**\uFF1A\u76F8\u90BB\u9879\u81EA\u5DF1\u7684 margin \u5404\u4E0D\u76F8\u540C\uFF08turn-trigger / \u7528\u6237\u6C14\u6CE1 / \u63D0\u793A\u6761\uFF09\uFF0C\n   \u9760\u5B83\u7B97\u95F4\u8DDD\u4F1A\u6F02\uFF1B\u8FD9\u91CC\u4E00\u6761\u89C4\u5219\u5B9A\u6B7B\uFF0C\u8981\u8C03\u53EA\u52A8\u8FD9\u4E00\u4E2A\u503C\u3002\n   \u5E95\u7AEF\u69FD\u5728 TurnTailNodeView \u7684 tailSlot \u91CC\uFF0C\u4E0A\u4E0B\u95F4\u8DDD\u7531\u8BE5 root \u7684 gap \u8D1F\u8D23\u3002 */\n.dshpc-sv-body-header,.dshpc-sv-body-footer{min-width:0}\n\n.dshpc-sv-body-header{margin-bottom:var(--dshpc-space-3)}\n\n/* \u5B98\u65B9\u6837\u5F0F\u672A\u547D\u4E2D\u65F6\u7684\u53EF\u89C1\u63A2\u9488\uFF08\u6302\u5728\u5934\u90E8\u526F\u6807\u9898\u884C\uFF0C\u4E0D\u5360\u6B63\u6587\uFF09\u3002 */\n.dshpc-sv-probe{font-size:var(--dshpc-font-xs);color:var(--dshpc-warning)}\n\n/* \u5F85\u529E\u80FD\u529B absent/invalid \u7684\u964D\u7EA7\u6807\u8BB0\uFF08\u5E95\u680F\u6808\u5185\uFF0C\u4E0D\u4F2A\u9020\u5361\uFF09\u3002 */\n.dshpc-sv-foot-degraded{display:flex;flex-wrap:wrap;gap:var(--dshpc-space-2);padding:var(--dshpc-space-1) 0}\n\n/* \u5934\u90E8\u5F52\u6863\u6807\u8BC6\uFF08\u5B98\u65B9\u5F52\u6863\u56FE\u6807 + \u300C\u5DF2\u5F52\u6863\u300D\uFF09\u3002 */\n.dshpc-sv-archived{display:inline-flex;align-items:center;gap:4px;font-size:var(--dshpc-font-xs);font-weight:400;color:var(--dshpc-fg-3)}\n\n/* \u5185\u8DDD\u4E0E\u6EDA\u52A8\u5168\u90E8\u8BA9\u7ED9\u6838\u5FC3 Modal body \u21D2 \u8FD9\u91CC\u628A\u5B98\u65B9 ChatView.frame / scroll \u7684\u5185\u8DDD\u3001\n   overflow\u3001\u9AD8\u5EA6\u4E00\u5F8B\u5F52\u96F6\uFF08\u53CC\u7C7B\u540D 0,2,0 \u538B\u8FC7 CSS module\uFF0C\u4E0D\u9760\u6CE8\u5165\u987A\u5E8F\uFF09\u3002\n   \u26A0\uFE0F \u5FC5\u987B\u540C\u65F6\u628A flex \u6536\u6389\uFF1A\u5B98\u65B9 scroll \u662F flex:1\uFF08basis=0\uFF09\uFF0C\u5728**\u81EA\u52A8\u9AD8**\u7684\u5BB9\u5668\u91CC\u4F1A\u628A\n   \u4F1A\u8BDD\u533A\u538B\u6210 0 \u9AD8 \u2014\u2014 \u8FD9\u6B63\u662F\u300C\u5185\u5BB9\u81EA\u7BA1\u9AD8\u5EA6\u300D\u7684\u8001\u6BDB\u75C5\uFF0C\u522B\u518D\u653E\u56DE\u6765\u3002 */\n.dshpc-sv-frame.dshpc-sv-frame{padding-top:0;padding-bottom:0;}\n\n/* \u5B98\u65B9\u7EC4\u4EF6\u62FF --dsw-alias-bg-base \u505A sticky \u906E\u6321\u5E95\uFF08\u601D\u8003\u884C\u5C55\u5F00\u5934\u7B49\uFF09\uFF0C\u53D6\u503C\u662F\u5BBF\u4E3B app\n   \u5168\u5C40\u57FA\u5E95\u8272\uFF0C\u4E0E\u5F39\u7A97\u9762\u677F\u5E95\u4E0D\u540C\u5C42 \u21D2 \u4F1A\u8BDD\u533A\u5185\u6539\u6307\u5411\u5F39\u7A97\u9762\u677F\u5E95\uFF08\u80CC\u666F\u4FDD\u7559\u3001\u989C\u8272\u8D34\u5408\uFF09\u3002 */\n.dshpc-sv-frame.dshpc-sv-frame{--dsw-alias-bg-base:var(--dshpc-surface-1);}\n\n.dshpc-sv-scroll.dshpc-sv-scroll{padding:0;overflow:visible;height:auto;max-height:none;flex:none;}\n\n/* \u4F1A\u8BDD\u533A\u4FDD\u5E95\uFF1A\u9AD8\u5EA6\u7531\u5185\u5BB9\u51B3\u5B9A\uFF08\u6491\u5F00\u7531 Modal body \u6EDA\uFF09\u3002 */\n.dshpc-sv-chat{flex:none;min-height:0;}\n\n\n.dshpc-sv-assistant{align-self:stretch;font-size:var(--dshpc-font-lg);line-height:1.7;word-break:break-word;}\n\n.dshpc-sv-image{align-self:flex-start;font-size:var(--dshpc-font-sm);color:var(--dshpc-fg-3);border:1px dashed var(--dshpc-border);border-radius:var(--dshpc-radius-sm);padding:4px 10px;}\n\n/* \u5DE5\u5177\u5361\u6839\uFF08SessionViewModal legacy \u515C\u5E95\u6E32\u67D3\u76F4\u63A5\u7528\uFF1B\u6B63\u5E38 keyed \u8DEF\u5F84\u4E00\u5F8B\u6302\u5B98\u65B9 ToolRow \u7C7B\uFF09\u3002 */\n.dshpc-sv-tool{flex-direction:column;display:flex;}\n\n.dshpc-sv-notice{align-self:center;font-size:var(--dshpc-font-sm);color:var(--dshpc-fg-3);padding:2px 8px;}\n\n\n.dshpc-sv-forkerr{margin:0;font-size:var(--dshpc-font-lg);line-height:var(--dshpc-line-lg);color:var(--dshpc-danger);word-break:break-word;}\n\n.dshpc-sv-forktext{margin:0;font-size:var(--dshpc-font-sm);line-height:var(--dshpc-line-sm);color:var(--dshpc-fg-2);}\n\n/* \u2500\u2500 \u6682\u5B58\u8F93\u5165\u533A\uFF08\u671F4\uFF1A\u6253\u5B57 \u2192 \u786E\u5B9A \u2192 fork \u5E26\u8BDD\u8DF3\u5B98\u65B9\u89C6\u56FE\uFF09\u2500\u2500 */\n.dshpc-sv-composer{flex:1;display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;}\n\n.dshpc-sv-composer textarea{flex:1;min-width:0;resize:none;font:inherit;font-size:var(--dshpc-font-lg);line-height:var(--dshpc-line-lg);color:var(--dshpc-fg);background:var(--dshpc-surface-2);border:1px solid var(--dshpc-border);border-radius:var(--dshpc-radius-md);padding:8px 12px;min-height:40px;max-height:120px;}\n\n.dshpc-sv-composer textarea:focus-visible{outline:2px solid var(--dshpc-focus);outline-offset:-1px;}\n\n.dshpc-sv-composer-hint{flex:none;font-size:var(--dshpc-font-xs);color:var(--dshpc-fg-3);padding-bottom:10px;white-space:nowrap;}\n/* \u5F39\u7A97\u5E95\u680F\u7EB5\u5411\u6808\uFF1A\u5BA1\u6279\u5361 + \u6682\u5B58\u8F93\u5165\u6846\uFF08Modal footer \u672C\u8EAB\u662F\u6A2A\u5411 flex\uFF0C\u4E24\u5757\u5FC5\u987B\u53E0\u8D77\u6765\uFF09\u3002 */\n.dshpc-sv-foot{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px;}\n\n/* \u5BA1\u6279\u5361\u5916\u58F3\uFF08\u5B98\u65B9 ui-approval \u7684 ApprovalPanel\uFF09\uFF1A\u7C7B\u540D\u5168\u6302\u5B98\u65B9 module\uFF0C\u8FD9\u91CC\u53EA\u8865\u5B98\u65B9\u4F1A\u8BDD body\n   \uFF08ui-conversation 0.2.2-rc.1 \u7684 .body / .embeddedBody\uFF09\u624D\u6709\u7684\u4E24\u4E2A\u5E03\u5C40\u53D8\u91CF\u2014\u2014\u5F39\u7A97\u91CC\u6CA1\u6709\u90A3\u5C42\uFF0C\n   \u7F3A\u4E86\u5B98\u65B9 padding / max-width \u6574\u6761\u58F0\u660E\u5931\u6548\u3002\u7528\u6237\u53E3\u5F84\u300C\u548C\u5B98\u65B9\u4E00\u6A21\u4E00\u6837\u300D= \u5361\u7247\u5360\u6EE1\u3001\u4E0D\u989D\u5916\u7F29\u8FDB\uFF0C\n   \u6545 content-width \u7ED9 100%\uFF08\u5B98\u65B9 920 \u4E0A\u9650\u4F1A\u628A 1120 \u5BBD\u7684\u5F39\u7A97\u5939\u7A84\uFF09\uFF0Cclearance \u53D6 -16px \u62B5\u6D88\u5B98\u65B9\n   calc(var(--dsh-composer-side-clearance) + 16px) \u90A3 16px \u2014\u2014 \u5F39\u7A97\u7684\u7559\u767D\u7531 Modal footer \u81EA\u5DF1\u51FA\u3002 */\n/* \u5361\u7247\u56DB\u5468\u7559\u767D\u5BF9\u9F50\uFF1A\u5F39\u7A97\u5E95\u680F\u5185\u8DDD 18px = \u5361\u7247\u5DE6\u53F3\u7559\u767D\uFF1B\u4E0B\u65B9 = 18 - |margin-bottom| + \u5B98\u65B9 root \u7684 12px\uFF0C\n   \u53D6 -12px \u65F6\u4E0B\u65B9\u540C\u4E3A 18px\uFF08\u4E0E\u5DE6\u53F3\u7B49\u8DDD\uFF09\u3002\u60F3\u66F4\u8D34\u5E95\u90E8\u5C31\u628A -12px \u8C03\u5927\uFF08\u4E0B\u9650 -18px = \u5B98\u65B9\u90A3 12px\uFF09\u3002 */\n.dshpc-sv-approval{--dsh-chat-content-width:100%;--dsh-composer-side-clearance:-16px;--dsh-composer-text-max-height:336px;flex:none;display:flex;flex-direction:column;margin-bottom:-12px;}\n\n/* \u9898\u76EE\u9762\u677F\u5916\u58F3\uFF08\u5B98\u65B9 ui-user-questions \u7684 QuestionComposer\uFF09\uFF1A\u540C\u4E0A\uFF0C\u7C7B\u540D\u5168\u6302\u5B98\u65B9 module\uFF0C\n   \u8FD9\u91CC\u53EA\u8865\u4F1A\u8BDD body \u624D\u6709\u7684\u5E03\u5C40\u53D8\u91CF\u3002\u5B98\u65B9 .frame \u7684 padding \u662F 6px calc(clearance+16px) 10px \u21D2\n   clearance \u53D6 -16px \u540E\u5DE6\u53F3\u5F52\u96F6\u3001\u4E0A\u4E0B\u5404 6/10px\uFF1B\u4E0B\u65B9\u518D\u6536\u56DE 10px\uFF0C\u4E0E\u5DE6\u53F3\u7559\u767D\u540C\u5BBD\uFF0818px\uFF09\u3002 */\n.dshpc-sv-question{--dsh-chat-content-width:100%;--dsh-composer-side-clearance:-16px;flex:none;display:flex;flex-direction:column;margin-bottom:-10px;}\n";
 
 // dist/adv/session/mirror/ChatView.js
 function ChatViewFrame(props) {
@@ -59657,7 +59719,7 @@ function ChatOlderButton(props) {
     className: officialClass("ChatView", "older") ?? "",
     "data-chat-history": props.historyLoadStatus
     // shortcut: 官方 :254 另有 ref={scroll.historyEdgeRef} 滚动锚点，只读预览无 scroll controller。
-  }, (0, import_react67.createElement)("button", { type: "button", disabled: !props.hasMore, onClick: props.onClick }, CHAT_HISTORY_STATES.map((state) => (0, import_react67.createElement)("span", {
+  }, (0, import_react67.createElement)("button", { type: "button", disabled: !props.hasMore || props.disabled === true, onClick: props.onClick }, CHAT_HISTORY_STATES.map((state) => (0, import_react67.createElement)("span", {
     key: state,
     "aria-hidden": state !== current3,
     className: state === current3 ? void 0 : officialClass("ChatView", "historyHidden") ?? void 0
@@ -62353,10 +62415,25 @@ function questionsOf(argsRaw) {
   }
   return items.length === 0 ? null : items;
 }
-function openPendingQuestions(projections) {
+function errText(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+function openPendingQuestions(projections, options = {}) {
   const face = projections?.faceOf?.("userQuestions");
-  if (face === void 0 || face === null || typeof face.getSnapshot !== "function" || typeof face.subscribe !== "function")
-    return null;
+  if (face === void 0 || face === null || typeof face.getSnapshot !== "function" || typeof face.subscribe !== "function") {
+    return capabilityAbsent("session.projections has no userQuestions surface");
+  }
+  let first;
+  try {
+    first = face.getSnapshot();
+  } catch (err) {
+    return capabilityInvalid("userQuestions getSnapshot() threw", { error: errText(err) });
+  }
+  const firstParsed = parseActive(first);
+  if (firstParsed.kind === "invalid") {
+    return capabilityInvalid("userQuestions snapshot shape is invalid", firstParsed.observed);
+  }
+  const degradation = createRuntimeDegradation(options.onRuntimeIssue);
   let raw;
   let mapped = null;
   let primed = false;
@@ -62364,37 +62441,52 @@ function openPendingQuestions(projections) {
     let next;
     try {
       next = face.getSnapshot();
-    } catch {
-      return null;
+    } catch (err) {
+      degradation.mark("userQuestions getSnapshot() threw after ready", { error: errText(err) });
+      return mapped;
     }
     if (primed && next === raw)
       return mapped;
     primed = true;
     raw = next;
-    mapped = firstActive(next);
+    const parsed = parseActive(next);
+    if (parsed.kind === "invalid") {
+      degradation.mark("userQuestions snapshot shape drifted after ready", parsed.observed);
+      mapped = null;
+      return mapped;
+    }
+    mapped = parsed.value;
     return mapped;
   };
-  return { getSnapshot: read, subscribe: (onChange) => face.subscribe(onChange) };
+  const subscribe = options.subscribe ?? ((onChange) => face.subscribe(onChange));
+  return capabilityReady({ getSnapshot: read, subscribe }, degradation);
 }
-var shapeWarned = false;
-function firstActive(view) {
-  if (typeof view !== "object" || view === null)
-    return null;
+function parseActive(view) {
+  if (view === void 0 || view === null)
+    return { kind: "value", value: null };
+  if (typeof view !== "object")
+    return { kind: "invalid", observed: { type: typeof view } };
   const record = view;
   const active = Array.isArray(record.active) ? record.active : typeof record.questions === "object" && record.questions !== null ? record.questions.active : void 0;
-  if (!Array.isArray(active)) {
-    if (!shapeWarned) {
-      shapeWarned = true;
-      console.info(`[dsh-plugin-core:session] userQuestions \u5FEB\u7167\u5F62\u72B6\u672A\u8BC6\u522B\uFF0C\u952E=[${Object.keys(record).join(",")}]`);
+  if (Array.isArray(active)) {
+    for (const row3 of active) {
+      const parsed = questionSet(row3);
+      if (parsed !== null)
+        return { kind: "value", value: parsed };
+      if (typeof row3 === "object" && row3 !== null && typeof row3.callId === "string") {
+        const record2 = row3;
+        return {
+          kind: "invalid",
+          observed: { type: "object", keys: Object.keys(record2).slice(0, 12), state: typeof record2.state, questions: typeof record2.questions }
+        };
+      }
     }
-    return null;
+    return { kind: "value", value: null };
   }
-  for (const row3 of active) {
-    const parsed = questionSet(row3);
-    if (parsed !== null)
-      return parsed;
-  }
-  return null;
+  const known = ["active", "questions"].filter((k) => k in record);
+  if (known.length === 0)
+    return { kind: "value", value: null };
+  return { kind: "invalid", observed: { type: typeof view, keys: Object.keys(record).slice(0, 12), known } };
 }
 function parseRecommendedLabel(label) {
   const suffix2 = /\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$/i;
@@ -62412,37 +62504,109 @@ function questionPanelWiring(live) {
     answer: async (answers) => {
       await live.answer({ answers });
     },
-    subscribeCard: live.subscribe,
-    readCard: live.snapshot,
+    ...typeof live.subscribe !== "function" ? {} : {
+      subscribeCard: (listener) => {
+        const subscribe = live.subscribe;
+        if (typeof subscribe !== "function")
+          return () => {
+          };
+        const dispose = subscribe.call(live, listener);
+        return typeof dispose === "function" ? dispose : () => {
+        };
+      }
+    },
+    readCard: () => live.snapshot(),
     dismissal: live.dismissal,
-    // `dismiss()` 是原型方法（内部读 this.dismissal），必须经对象调用，不能直接传引用。
     ...live.dismiss === void 0 ? {} : { dismiss: () => live.dismiss?.() }
   };
 }
-function openLiveQuestion(uiSession, sessionId) {
+function openLiveQuestion(uiSession, sessionId, options = {}) {
   const status = uiSession?.sessionStatus;
-  if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function")
-    return null;
+  if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function") {
+    return capabilityAbsent("uiSession.sessionStatus has no getSnapshot/subscribe surface");
+  }
+  let initial;
+  try {
+    initial = status.getSnapshot();
+  } catch (err) {
+    return capabilityInvalid("uiSession.sessionStatus.getSnapshot() threw", { error: errText(err) });
+  }
+  if (typeof initial?.get !== "function") {
+    return capabilityInvalid("uiSession.sessionStatus.getSnapshot() is not Map-like (no .get)", {
+      type: initial === null ? "null" : typeof initial
+    });
+  }
+  const initialInteraction = interactionOfLive(initial, sessionId);
+  if (initialInteraction.ok === false) {
+    return capabilityInvalid("uiSession.sessionStatus.get(sessionId) threw", { error: errText(initialInteraction.error) });
+  }
+  const initialFace = questionFace(initialInteraction.value);
+  if (initialFace.kind === "invalid") {
+    return capabilityInvalid("uiSession.sessionStatus pendingInteraction[question] shape is invalid", initialFace.observed);
+  }
+  const degradation = createRuntimeDegradation(options.onRuntimeIssue);
   const read = () => {
+    let snap;
     try {
-      return questionFace(status.getSnapshot().get(sessionId)?.pendingInteraction);
-    } catch {
+      snap = status.getSnapshot();
+    } catch (err) {
+      degradation.mark("uiSession.sessionStatus.getSnapshot() threw after ready", { error: errText(err) });
       return void 0;
     }
+    if (typeof snap?.get !== "function") {
+      degradation.mark("uiSession.sessionStatus.getSnapshot() is not Map-like after ready", {
+        type: snap === null ? "null" : typeof snap
+      });
+      return void 0;
+    }
+    const interaction = interactionOfLive(snap, sessionId);
+    if (interaction.ok === false) {
+      degradation.mark("uiSession.sessionStatus.get(sessionId) threw after ready", { error: errText(interaction.error) });
+      return void 0;
+    }
+    const result = questionFace(interaction.value);
+    if (result.kind === "invalid") {
+      degradation.mark("uiSession.sessionStatus pendingInteraction[question] shape drifted after ready", result.observed);
+      return void 0;
+    }
+    return result.kind === "value" ? result.value : void 0;
   };
-  return { getSnapshot: read, subscribe: (onChange) => status.subscribe(onChange) };
+  const subscribe = options.subscribe ?? ((onChange) => status.subscribe(onChange));
+  return capabilityReady({ getSnapshot: read, subscribe }, degradation);
+}
+function interactionOfLive(snap, sessionId) {
+  try {
+    const map = snap;
+    return { ok: true, value: map.get(sessionId)?.pendingInteraction };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
 }
 function questionFace(value) {
-  if (typeof value !== "object" || value === null)
-    return void 0;
+  if (value === void 0 || value === null)
+    return { kind: "none" };
+  if (typeof value !== "object")
+    return { kind: "invalid", observed: { type: typeof value } };
   const record = value;
   if (record.kind !== "question")
-    return void 0;
-  if (typeof record.key !== "string" || !Array.isArray(record.questions) || record.questions.length === 0)
-    return void 0;
-  if (typeof record.answer !== "function" || typeof record.snapshot !== "function")
-    return void 0;
-  return value;
+    return { kind: "none" };
+  const issues = {};
+  if (typeof record.key !== "string")
+    issues.key = typeof record.key;
+  if (!Array.isArray(record.questions))
+    issues.questions = typeof record.questions;
+  else if (record.questions.length === 0)
+    issues.questions = "empty-array";
+  if (typeof record.answer !== "function")
+    issues.answer = typeof record.answer;
+  if (typeof record.snapshot !== "function")
+    issues.snapshot = typeof record.snapshot;
+  if (record.subscribe !== void 0 && typeof record.subscribe !== "function")
+    issues.subscribe = typeof record.subscribe;
+  if (Object.keys(issues).length > 0) {
+    return { kind: "invalid", observed: { type: "object", keys: Object.keys(record).slice(0, 12), issues } };
+  }
+  return { kind: "value", value };
 }
 function questionSet(row3) {
   if (typeof row3 !== "object" || row3 === null)
@@ -64326,10 +64490,19 @@ var NO_INBOX = () => void 0;
 var NO_APPROVAL = () => void 0;
 var NO_QUESTIONS = () => null;
 var NO_LIVE_QUESTION = () => void 0;
-var NO_CARD_SUBSCRIBE = () => () => {
-};
+function capabilitySubscription(cap, empty2) {
+  if (cap.status !== "ready")
+    return { subscribe: () => () => {
+    }, get: empty2 };
+  const face = cap.face;
+  return {
+    // 首拍之后的运行期漂移也要触发重渲染；降级时给空值，不伪造卡。
+    subscribe: (onChange) => capabilitySubscribe(cap, onChange),
+    get: () => capabilityDegraded(cap) ? empty2() : face.getSnapshot()
+  };
+}
 var officialWarned = false;
-var questionReadOnlyWarned = false;
+var questionReadOnlyWarned = /* @__PURE__ */ new Set();
 var tailKindsWarned = false;
 function safeJson(value) {
   try {
@@ -64890,18 +65063,12 @@ function SessionViewModal(props) {
   const inboxSub = (0, import_react93.useMemo)(() => (onChange) => view.inbox.subscribe(onChange), [view]);
   const inboxGet = (0, import_react93.useMemo)(() => () => view.inbox.getSnapshot(), [view]);
   const inboxSnap = (0, import_react93.useSyncExternalStore)(inboxSub, inboxGet, NO_INBOX);
-  const approvalFace2 = view.pendingApproval;
-  const approvalSub = (0, import_react93.useMemo)(() => approvalFace2 === null ? NO_CARD_SUBSCRIBE : (onChange) => approvalFace2.subscribe(onChange), [approvalFace2]);
-  const approvalGet = (0, import_react93.useMemo)(() => approvalFace2 === null ? NO_APPROVAL : () => approvalFace2.getSnapshot(), [approvalFace2]);
-  const pendingApproval = (0, import_react93.useSyncExternalStore)(approvalSub, approvalGet, NO_APPROVAL);
-  const questionFace2 = view.pendingQuestions;
-  const questionSub = (0, import_react93.useMemo)(() => questionFace2 === null ? NO_CARD_SUBSCRIBE : (onChange) => questionFace2.subscribe(onChange), [questionFace2]);
-  const questionGet = (0, import_react93.useMemo)(() => questionFace2 === null ? NO_QUESTIONS : () => questionFace2.getSnapshot(), [questionFace2]);
-  const pendingQuestions = (0, import_react93.useSyncExternalStore)(questionSub, questionGet, NO_QUESTIONS);
-  const liveQuestionFace = view.pendingQuestion;
-  const liveSub = (0, import_react93.useMemo)(() => liveQuestionFace === null ? NO_CARD_SUBSCRIBE : (onChange) => liveQuestionFace.subscribe(onChange), [liveQuestionFace]);
-  const liveGet = (0, import_react93.useMemo)(() => liveQuestionFace === null ? NO_LIVE_QUESTION : () => liveQuestionFace.getSnapshot(), [liveQuestionFace]);
-  const liveQuestion = (0, import_react93.useSyncExternalStore)(liveSub, liveGet, NO_LIVE_QUESTION);
+  const approvalStore = (0, import_react93.useMemo)(() => capabilitySubscription(view.pendingApproval, NO_APPROVAL), [view.pendingApproval]);
+  const pendingApproval = (0, import_react93.useSyncExternalStore)(approvalStore.subscribe, approvalStore.get, NO_APPROVAL);
+  const questionStore = (0, import_react93.useMemo)(() => capabilitySubscription(view.pendingQuestions, NO_QUESTIONS), [view.pendingQuestions]);
+  const pendingQuestions = (0, import_react93.useSyncExternalStore)(questionStore.subscribe, questionStore.get, NO_QUESTIONS);
+  const liveStore = (0, import_react93.useMemo)(() => capabilitySubscription(view.pendingQuestion, NO_LIVE_QUESTION), [view.pendingQuestion]);
+  const liveQuestion = (0, import_react93.useSyncExternalStore)(liveStore.subscribe, liveStore.get, NO_LIVE_QUESTION);
   const [openTurns, setOpenTurns] = (0, import_react93.useState)(() => /* @__PURE__ */ new Map());
   const onSetOpen = (0, import_react93.useCallback)((turn, answerStep, open) => {
     setOpenTurns((prev) => {
@@ -65105,54 +65272,6 @@ function SessionViewModal(props) {
     }
     return best ?? void 0;
   }, [turns]);
-  const diagChatRef = (0, import_react93.useRef)(void 0);
-  const diagCardRef = (0, import_react93.useRef)(void 0);
-  (0, import_react93.useEffect)(() => {
-    if (diagChatRef.current === chat && diagCardRef.current === pendingApproval)
-      return;
-    diagChatRef.current = chat;
-    diagCardRef.current = pendingApproval;
-    const turnsMap = turns;
-    const face = turnsMap === void 0 ? void 0 : turnsMap.get(lastTailTurn) ?? turnsMap.get(String(lastTailTurn));
-    const deliverables = face === void 0 ? void 0 : turnDeliverablesValue(face, "deliverables");
-    const mentionPaths = fileOpen === void 0 ? void 0 : collectFilePaths(order, store, turns);
-    const turnsDetail = turnsMap === void 0 ? [] : [...turnsMap.entries()].map(([k, f]) => {
-      try {
-        const dv = f === void 0 ? void 0 : turnDeliverablesValue(f, "deliverables");
-        const changes = dv === void 0 ? void 0 : dv.changes;
-        const produced = dv === void 0 ? void 0 : dv.produced;
-        const presented = dv === void 0 ? void 0 : dv.presented;
-        return {
-          turn: k,
-          deliverKeys: dv === void 0 ? "none" : typeof dv === "object" && !Array.isArray(dv) ? Object.keys(dv) : Array.isArray(dv) ? "array" : "non-object",
-          changesSeq: changes && typeof changes === "object" && "seq" in changes ? changes.seq : void 0,
-          producedLen: Array.isArray(produced) ? produced.length : void 0,
-          presentedLen: Array.isArray(presented) ? presented.length : void 0
-        };
-      } catch {
-        return { turn: k, error: true };
-      }
-    });
-    console.log("[preview] diag", {
-      hasChat: chat !== void 0,
-      orderLen: order.length,
-      turns: turnsMap === void 0 ? "undefined" : `Map(${turnsMap.size})`,
-      turnKeySample: turnsMap === void 0 ? [] : [...turnsMap.keys()].slice(0, 6),
-      lastTailTurn,
-      lastTailChangesSeq,
-      deliverablesKeys: deliverables === void 0 ? "none" : Object.keys(deliverables),
-      deliverFiles: deliverFiles.length,
-      onOpenFile: onOpenFile !== void 0,
-      mentionCount: mentionPaths === void 0 ? "no-fileOpen" : mentionPaths.length,
-      mentionSample: mentionPaths === void 0 ? [] : mentionPaths.slice(0, 6),
-      // 两张待办卡的接线与当前值：刷新后卡不在时，用它一眼分清「没拿到服务」还是「快照确实空」。
-      approvalWired: view.pendingApproval !== null,
-      approvalNow: pendingApproval === void 0 ? "none" : pendingApproval.key,
-      questionsWired: view.pendingQuestions !== null,
-      questionsNow: pendingQuestions === null ? "none" : pendingQuestions.callId
-    });
-    console.log("[preview] turnsDetail", turnsDetail);
-  }, [chat, order, turns, lastTailTurn, lastTailChangesSeq, deliverFiles, onOpenFile, fileOpen, store, view, pendingApproval, pendingQuestions]);
   const tailFacts = (0, import_react93.useMemo)(() => keyed && store !== void 0 ? buildTurnTailFacts({ order, store, lastTurn: lastTailTurn }) : void 0, [keyed, order, store, lastTailTurn]);
   const footerAnchorKey = (0, import_react93.useMemo)(() => {
     if (!keyed || store === void 0)
@@ -65228,6 +65347,7 @@ function SessionViewModal(props) {
       start: tt("chatHistoryStart")
     },
     hasMore,
+    disabled: !view.canLoadOlder,
     loadingOlder: sessionSnap?.loadingOlder,
     historyLoadStatus: sessionSnap?.historyLoadStatus,
     historyInputHeld: props.historyScroll?.inputHeld,
@@ -65274,7 +65394,11 @@ function SessionViewModal(props) {
     }
   }, tt("continueBranch")) : void 0;
   const headActions = continueAction === void 0 && props.headerActions === void 0 && !(customHeader && archivedBadge !== void 0) ? void 0 : (0, import_react93.createElement)(import_react93.Fragment, null, customHeader ? archivedBadge : null, props.headerActions, continueAction);
-  const pendingQuestionsView = (0, import_react93.useMemo)(() => pendingQuestions ?? pendingQuestionsFromNodes(order, (key) => store?.get(key)), [pendingQuestions, order, store]);
+  const pendingQuestionsView = (0, import_react93.useMemo)(
+    () => pendingQuestions ?? pendingQuestionsFromNodes(order, (key) => store?.get(key)),
+    // 2026-12-10：chat 快照引用也进依赖 —— 宿主只换 nodes 不换 order 时兜底也要重算。
+    [pendingQuestions, order, store, chat]
+  );
   const questionItems = liveQuestion !== void 0 ? liveQuestion.questions : pendingQuestionsView === null ? null : pendingQuestionsView.questions;
   const revealPendingQuestion = view.revealPendingQuestion;
   const questionCallId = pendingQuestionsView?.callId;
@@ -65287,12 +65411,12 @@ function SessionViewModal(props) {
     if (dismissedQuestionRef.current === questionCallId || revealedQuestionRef.current === questionCallId)
       return;
     revealedQuestionRef.current = questionCallId;
-    if (revealPendingQuestion?.(questionCallId) === true || questionReadOnlyWarned)
+    if (revealPendingQuestion?.(questionCallId) === true || questionReadOnlyWarned.has(sessionId))
       return;
-    questionReadOnlyWarned = true;
+    questionReadOnlyWarned.add(sessionId);
     console.info(`[dsh-plugin-core:session] \u9898\u9762\u677F\u53EA\u8BFB\uFF08\u65E0\u6D3B\u4F53\u8F7D\u4F53\uFF09\uFF1Apreview=${pendingQuestions === null ? "chat \u5FEB\u7167" : "userQuestions \u6295\u5F71"}\uFF0Cstate=${questionState ?? "\u2014"}\uFF1B\u5B98\u65B9\u90A3\u8FB9\u8FD9\u5F20\u5361\u5DF2\u7ECF\u4E0D\u5728\uFF08refresh / \u540E\u53F0\u59D4\u6258 / \u5BBF\u4E3B\u52A8\u8FC7\uFF09\uFF0C\u4EFB\u4F55\u5BA2\u6237\u7AEF\u90FD\u6CA1\u6709\u53EF\u4F5C\u7B54\u901A\u9053`);
-  }, [liveQuestion, revealPendingQuestion, questionCallId, pendingQuestions, questionState]);
-  const questionWiring = liveQuestion === void 0 ? null : questionPanelWiring(liveQuestion);
+  }, [liveQuestion, revealPendingQuestion, questionCallId, pendingQuestions, questionState, sessionId]);
+  const questionWiring = (0, import_react93.useMemo)(() => liveQuestion === void 0 ? null : questionPanelWiring(liveQuestion), [liveQuestion]);
   const questionDismissed = liveQuestion === void 0 && questionCallId !== void 0 && dismissedQuestionRef.current === questionCallId;
   const questionRow = questionItems === null || questionDismissed ? null : (0, import_react93.createElement)("div", { className: "dshpc-sv-question" }, (0, import_react93.createElement)(QuestionPanel, {
     panelKey: liveQuestion !== void 0 ? liveQuestion.key : questionCallId,
@@ -65315,6 +65439,12 @@ function SessionViewModal(props) {
     t: tt
   }));
   const hasCard = questionRow !== null || approvalRow !== null;
+  const degradedMarks = [
+    ...view.pendingApproval.status !== "ready" || capabilityDegraded(view.pendingApproval) ? [(0, import_react93.createElement)("span", { key: "approval", className: "dshpc-sv-probe" }, " \u26A0 ", tt("sessionDegradedApproval"))] : [],
+    // 任一题卡能力异常都提示：活体非 ready 但投影 ready 时会画只读卡，没有作答通道，不能静默。
+    ...view.pendingQuestion.status !== "ready" || view.pendingQuestions.status !== "ready" || capabilityDegraded(view.pendingQuestion) || capabilityDegraded(view.pendingQuestions) ? [(0, import_react93.createElement)("span", { key: "questions", className: "dshpc-sv-probe" }, " \u26A0 ", tt("sessionDegradedQuestions"))] : []
+  ];
+  const degradedRow = degradedMarks.length === 0 ? null : (0, import_react93.createElement)("div", { className: "dshpc-sv-foot-degraded" }, ...degradedMarks);
   return (0, import_react93.createElement)(
     import_react93.Fragment,
     null,
@@ -65336,14 +65466,15 @@ function SessionViewModal(props) {
       headerActions: headActions,
       onClose,
       translate: tt,
-      // 官方那两处卡片周围没有分隔线 ⇒ 有卡时关掉弹窗底栏的顶线（否则卡上方多一条）。
-      footerDivider: !hasCard,
-      // 底栏纵向栈：题卡 / 审批卡（官方输入框接管位）+ 暂存输入框，都不随会话区滚动。
-      footer: onContinue === void 0 && !hasCard ? void 0 : (0, import_react93.createElement)(
+      // 官方那两处卡片周围没有分隔线 ⇒ 有卡 / 有降级标记时关掉弹窗底栏的顶线（否则上方多一条）。
+      footerDivider: !hasCard && degradedRow === null,
+      // 底栏纵向栈：题卡 / 审批卡（官方输入框接管位）+ 降级标记 + 暂存输入框，都不随会话区滚动。
+      footer: onContinue === void 0 && !hasCard && degradedRow === null ? void 0 : (0, import_react93.createElement)(
         "div",
         { className: "dshpc-sv-foot" },
         questionRow,
         approvalRow,
+        degradedRow,
         // 暂存输入框：打字 → 确定 → onContinue 带话开分支跳官方视图。
         // 有待审批时**让位**给审批卡：官方是 composer 接管（ui-approval lib/client.js:470-477 注册到
         // `conversation.composer` 且不链到默认输入框）⇒ 卡下方不该再垫一个输入框。
@@ -65418,28 +65549,92 @@ function openSessionReview(options) {
 }
 
 // dist/adv/session/pending-approval.js
-function openPendingApproval(uiSession, sessionId) {
+function shapeOf(value) {
+  if (typeof value !== "object" || value === null)
+    return { type: value === null ? "null" : typeof value };
+  const record = value;
+  return { type: Array.isArray(value) ? "array" : typeof value, keys: Object.keys(record).slice(0, 12), hasGet: typeof record.get === "function" };
+}
+function openPendingApproval(uiSession, sessionId, options = {}) {
   const status = uiSession?.sessionStatus;
-  if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function")
-    return null;
+  if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function") {
+    return capabilityAbsent("uiSession.sessionStatus has no getSnapshot/subscribe surface");
+  }
+  let initial;
+  try {
+    initial = status.getSnapshot();
+  } catch (err) {
+    return capabilityInvalid("uiSession.sessionStatus.getSnapshot() threw", { error: err instanceof Error ? err.message : String(err) });
+  }
+  if (typeof initial?.get !== "function") {
+    return capabilityInvalid("uiSession.sessionStatus.getSnapshot() is not Map-like (no .get)", shapeOf(initial));
+  }
+  const initialInteraction = interactionOf(initial, sessionId);
+  if (initialInteraction.ok === false) {
+    return capabilityInvalid("uiSession.sessionStatus.get(sessionId) threw", { error: errorText(initialInteraction.error) });
+  }
+  const initialFace = approvalFace(initialInteraction.value);
+  if (initialFace.kind === "invalid") {
+    return capabilityInvalid("uiSession.sessionStatus pendingInteraction[approval] shape is invalid", initialFace.observed);
+  }
+  const degradation = createRuntimeDegradation(options.onRuntimeIssue);
   const read = () => {
+    let snap;
     try {
-      return approvalFace(status.getSnapshot().get(sessionId)?.pendingInteraction);
-    } catch {
+      snap = status.getSnapshot();
+    } catch (err) {
+      degradation.mark("uiSession.sessionStatus.getSnapshot() threw after ready", { error: errorText(err) });
       return void 0;
     }
+    if (typeof snap?.get !== "function") {
+      degradation.mark("uiSession.sessionStatus.getSnapshot() is not Map-like after ready", shapeOf(snap));
+      return void 0;
+    }
+    const interaction = interactionOf(snap, sessionId);
+    if (interaction.ok === false) {
+      degradation.mark("uiSession.sessionStatus.get(sessionId) threw after ready", { error: errorText(interaction.error) });
+      return void 0;
+    }
+    const result = approvalFace(interaction.value);
+    if (result.kind === "invalid") {
+      degradation.mark("uiSession.sessionStatus pendingInteraction[approval] shape drifted after ready", result.observed);
+      return void 0;
+    }
+    return result.kind === "value" ? result.value : void 0;
   };
-  return { getSnapshot: read, subscribe: (onChange) => status.subscribe(onChange) };
+  const subscribe = options.subscribe ?? ((onChange) => status.subscribe(onChange));
+  return capabilityReady({ getSnapshot: read, subscribe }, degradation);
+}
+function interactionOf(snap, sessionId) {
+  try {
+    const map = snap;
+    return { ok: true, value: map.get(sessionId)?.pendingInteraction };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+function errorText(err) {
+  return err instanceof Error ? err.message : String(err);
 }
 function approvalFace(value) {
-  if (typeof value !== "object" || value === null)
-    return void 0;
+  if (value === void 0 || value === null)
+    return { kind: "none" };
+  if (typeof value !== "object")
+    return { kind: "invalid", observed: { type: typeof value } };
   const record = value;
-  if (record.kind !== "approval" || typeof record.key !== "string" || typeof record.toolName !== "string")
-    return void 0;
+  if (record.kind !== "approval")
+    return { kind: "none" };
+  const issues = {};
+  if (typeof record.key !== "string")
+    issues.key = typeof record.key;
+  if (typeof record.toolName !== "string")
+    issues.toolName = typeof record.toolName;
   if (typeof record.answer !== "function")
-    return void 0;
-  return value;
+    issues.answer = typeof record.answer;
+  if (Object.keys(issues).length > 0) {
+    return { kind: "invalid", observed: { type: "object", keys: Object.keys(record).slice(0, 12), issues } };
+  }
+  return { kind: "value", value };
 }
 
 // dist/adv/session/open-session-view.js
@@ -65450,12 +65645,21 @@ var EMPTY_INBOX_FACE = {
   getSnapshot: () => void 0,
   subscribe: () => NOOP_DISPOSE
 };
-function openSessionView(sessions, uiConversation, id3, retainSource = DEFAULT_RETAIN_SOURCE, uiSession, questionPanels) {
+function openSessionView(request) {
+  const { sessions, uiConversation, uiSession } = request;
+  const id3 = request.sessionId;
+  const retainSource = request.retainSource ?? DEFAULT_RETAIN_SOURCE;
+  const questionPanels = request.questionPanels;
+  const diagnostics = [];
   const log = (level, msg, extra) => {
     if (level === "warn")
       console.warn(`[dsh-plugin-core:session] ${msg}`, extra ?? "");
     else
       console.info(`[dsh-plugin-core:session] ${msg}`);
+  };
+  const diagnose = (d2) => {
+    diagnostics.push(d2);
+    log(d2.level, `[${d2.scope}] ${d2.code}\uFF08${id3}\uFF09`, d2.detail);
   };
   let retainedRef = null;
   const releaseRef = () => {
@@ -65522,6 +65726,7 @@ function openSessionView(sessions, uiConversation, id3, retainSource = DEFAULT_R
     conversation = uiConversation.binding(binding);
   } catch (err) {
     log("warn", "openSessionView \u8FD4\u56DE null\uFF1AuiConversation.binding \u629B\u9519\uFF08binding \u5DF2\u53D6\u5F97\uFF0C\u65AD\u70B9\u5728 uiConversation \u88C5\u914D\uFF09", err);
+    releaseRef();
     return null;
   }
   let target;
@@ -65529,34 +65734,102 @@ function openSessionView(sessions, uiConversation, id3, retainSource = DEFAULT_R
     target = conversation.target("chat");
   } catch (err) {
     log("warn", "openSessionView \u8FD4\u56DE null\uFF1Aconversation.target('chat') \u629B\u9519", err);
+    releaseRef();
     return null;
   }
   log("info", `openSessionView \u6210\u529F\u5EFA\u7ACB target\uFF08${id3}\uFF09\uFF1B\u9996\u5C4F nodes \u5F85\u8BA2\u9605\u56DE\u586B`);
   const imageUrl = uiConversation.imageUrl;
   const peekImageUrl = uiConversation.peekImageUrl;
   const loadImage = imageUrl === void 0 ? void 0 : Object.assign((attachment) => imageUrl.call(uiConversation, id3, attachment), { peek: (attachment) => peekImageUrl?.call(uiConversation, id3, attachment) });
-  const pendingApproval = openPendingApproval(uiSession, id3);
-  const pendingQuestion = openLiveQuestion(uiSession, id3);
-  const pendingQuestions = openPendingQuestions(projections);
-  const revealPendingQuestion = questionPanels === void 0 ? null : (callId) => {
-    try {
-      return questionPanels.reveal(id3, callId) === true;
-    } catch (err) {
-      log("warn", `userQuestionPanels.reveal(${id3}, ${callId}) \u629B\u9519`, err);
-      return false;
-    }
+  const reportRuntime = (scope) => (reason, observed) => {
+    diagnose({ scope, level: "warn", code: "runtime-invalid", sessionId: id3, detail: { reason, observed } });
   };
-  if (pendingQuestions === null) {
-    log("warn", projections === void 0 ? `\u9898\u5361\u672A\u63A5\u7EBF\uFF1Asession.projections \u4E0D\u5B58\u5728\uFF08\u4F1A\u8BDD ${id3}\uFF09` : `\u9898\u5361\u672A\u63A5\u7EBF\uFF1Aprojections \u5B58\u5728\u4F46 faceOf('userQuestions') \u4E0D\u53EF\u7528\uFF08\u4F1A\u8BDD ${id3}\uFF09`);
+  let statusSubscribe;
+  if (typeof uiSession?.sessionStatus?.subscribe === "function") {
+    const listeners = /* @__PURE__ */ new Set();
+    let unsubscribe = null;
+    statusSubscribe = (listener) => {
+      listeners.add(listener);
+      if (listeners.size === 1) {
+        unsubscribe = uiSession.sessionStatus.subscribe(() => {
+          for (const fn of [...listeners])
+            fn();
+        });
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) {
+          unsubscribe?.();
+          unsubscribe = null;
+        }
+      };
+    };
+  }
+  const statusOptions = (scope) => ({
+    ...statusSubscribe === void 0 ? {} : { subscribe: statusSubscribe },
+    onRuntimeIssue: reportRuntime(scope)
+  });
+  const pendingApproval = openPendingApproval(uiSession, id3, statusOptions("approval"));
+  const pendingQuestion = openLiveQuestion(uiSession, id3, statusOptions("liveQuestion"));
+  const pendingQuestions = openPendingQuestions(projections, { onRuntimeIssue: reportRuntime("questionProjection") });
+  for (const [scope, cap] of [
+    ["approval", pendingApproval],
+    ["liveQuestion", pendingQuestion],
+    ["questionProjection", pendingQuestions]
+  ]) {
+    if (cap.status !== "ready") {
+      diagnose({
+        scope,
+        level: "warn",
+        code: cap.status === "absent" ? "capability-absent" : "capability-invalid",
+        sessionId: id3,
+        detail: cap.status === "absent" ? { reason: cap.reason } : { reason: cap.reason, observed: cap.observed }
+      });
+    }
+  }
+  let revealPendingQuestion = null;
+  if (questionPanels === void 0 || questionPanels === null) {
+    diagnose({ scope: "revealQuestion", level: "info", code: "capability-absent", sessionId: id3, detail: { reason: "no userQuestionPanels passed; question panel is read-only" } });
+  } else if (typeof questionPanels.reveal !== "function") {
+    diagnose({
+      scope: "revealQuestion",
+      level: "warn",
+      code: "capability-invalid",
+      sessionId: id3,
+      detail: {
+        reason: "userQuestionPanels.reveal is not a function",
+        observed: { type: typeof questionPanels.reveal, keys: Object.keys(questionPanels).slice(0, 12) }
+      }
+    });
+  } else {
+    revealPendingQuestion = (callId) => {
+      try {
+        return questionPanels.reveal(id3, callId) === true;
+      } catch (err) {
+        reportRuntime("revealQuestion")("userQuestionPanels.reveal threw", { error: err instanceof Error ? err.message : String(err) });
+        return false;
+      }
+    };
+  }
+  const canLoadOlder = typeof session.loadOlder === "function";
+  let hasMore = false;
+  try {
+    hasMore = session.getSnapshot?.()?.hasMore === true;
+  } catch {
+  }
+  if (!canLoadOlder && hasMore) {
+    diagnose({ scope: "loadOlder", level: "warn", code: "capability-absent", sessionId: id3, detail: { reason: "hasMore=true but session.loadOlder is missing" } });
   }
   return {
     target,
+    canLoadOlder,
     session,
     inbox,
     pendingApproval,
     pendingQuestion,
     pendingQuestions,
     revealPendingQuestion,
+    diagnostics,
     ...loadImage === void 0 ? {} : { loadImage },
     dispose: releaseRef,
     loadOlder() {
@@ -65629,15 +65902,15 @@ var questionPanelsService = null;
 var uiWorkspaceService = null;
 var RETAIN_SOURCE = "dsh-plugin-core-demo";
 function openRealSessionView(sessionId) {
-  if (sessionsService === null || uiConversationService === null) return null;
-  return openSessionView(
-    sessionsService,
-    uiConversationService,
+  if (sessionsService === null || uiConversationService === null || uiSessionService === null) return null;
+  return openSessionView({
+    sessions: sessionsService,
+    uiConversation: uiConversationService,
     sessionId,
-    RETAIN_SOURCE,
-    uiSessionService ?? void 0,
-    questionPanelsService ?? void 0
-  );
+    uiSession: uiSessionService,
+    retainSource: RETAIN_SOURCE,
+    ...questionPanelsService === null ? {} : { questionPanels: questionPanelsService }
+  });
 }
 function realForkSession(sessionId, atSeq) {
   const fork = sessionsService?.fork;
@@ -67244,8 +67517,8 @@ var docData = {
         "en": "The snapshot is read-only, so you cannot type inside the dialog. Continuing means `forkSession` + `openHostSession`; the staging input\u2019s confirm goes through `onContinue` (fork + first turn + navigate)."
       },
       {
-        "zh": "**\u4E24\u7C7B\u300C\u7B49\u7528\u6237\u8868\u6001\u300D\u7684\u5361**\u753B\u5728\u5E95\u680F\u6808\u9876\u90E8\uFF08\u7B49\u4EF7\u5B98\u65B9\u7684\u8F93\u5165\u6846\u63A5\u7BA1 / \u9898\u9762\u677F\u4F4D\u7F6E\uFF09\uFF0C\u6709\u5361\u65F6\u5E95\u680F\u5206\u9694\u7EBF\u81EA\u52A8\u5173\u6389\uFF08\u5B98\u65B9\u90A3\u91CC\u6CA1\u6709\u7EBF\uFF09\uFF1A`\u7B49\u5F85\u5BA1\u6279`\u5361\u7684\u5916\u89C2\u5149\u6302\u5B98\u65B9 `ApprovalPanel.module.css` \u7C7B\u540D\uFF0C\u300C\u62D2\u7EDD / \u5141\u8BB8\u4E00\u6B21\u300D\u76F4\u63A5\u8C03\u8BE5\u5BA1\u6279\u5BF9\u8C61\u81EA\u5DF1\u7684 `answer()`\uFF0C\u7B54\u5B8C\u81EA\u884C\u6D88\u5931\uFF1B`\u5F85\u7B54\u9898\u9762\u677F`\u6309\u5B98\u65B9 `ui-user-questions` \u7684 `QuestionComposer` 1:1 \u590D\u523B\uFF08\u9898\u7EC4\u6807\u9898 / \u9898\u5E72 / \u9009\u9879\u884C\uFF08\u5E8F\u53F7\u6216\u590D\u9009\u6846\u3001\u6807\u7B7E\u3001\u63A8\u8350\u5FBD\u6807\u3001\u63CF\u8FF0\uFF09/ \u81EA\u5B9A\u4E49\u7B54\u6848\u6846 / \u5206\u9875 / \u8DF3\u8FC7 / \u63D0\u4EA4\uFF09\uFF0C\u70B9\u540D\u3001\u9009\u4E2D\u3001\u4F5C\u7B54\u90FD\u8D70\u5B98\u65B9\u8F7D\u4F53\u81EA\u5DF1\u7684 `answer()` \u2014\u2014 \u4E0E\u5B98\u65B9\u9898\u9762\u677F\u540C\u4E00\u6761\u8DEF\uFF08waterfall \u6216\u8865\u7B54 RPC\uFF09\uFF0C\u7B54\u5B8C\u4E24\u5904\u4E00\u8D77\u6536\uFF1B\u53D6\u4E0D\u5230\u8F7D\u4F53\u65F6\u9000\u56DE\u53EA\u8BFB\u6295\u5F71\uFF0C\u4ECD\u6309\u540C\u4E00\u5F62\u6001\u753B\uFF08\u6709\u9009\u9879\u3001\u4E0D\u53EF\u70B9\uFF09\u3002\u8981\u8FD9\u4E24\u5F20\u5361\u5C31\u5F97\u7ED9 `openSessionView` \u7B2C\u4E94\u53C2 `uiSession`\uFF0C\u9898\u5361\u8FD8\u60F3\u8981\u300C\u88AB\u6536\u8D77\u540E\u80FD\u653E\u56DE\u6765\u300D\u5C31\u518D\u7ED9\u7B2C\u516D\u53C2 `userQuestionPanels`\uFF08\u5F39\u7A97\u89C1\u300C\u6709\u9898\u65E0\u8F7D\u4F53\u300D\u4F1A\u81EA\u52A8\u8C03\u4E00\u6B21 `reveal`\uFF09\uFF1B\u4E0D\u7ED9\u5219\u9884\u89C8\u4FDD\u6301\u7EAF\u53EA\u8BFB\u3001\u5B8C\u5168\u4E0D\u753B\u3002\u56DB\u6761\u8FB9\u754C\uFF1A\u9898\u5361\u82E5\u5728\u5BA2\u6237\u7AEF\u5DF2\u5F7B\u5E95\u6CA1\u6709\u8F7D\u4F53\uFF08\u5B98\u65B9\u53EA\u5728 `continued` \u6001\u81EA\u5EFA\u8F7D\u4F53\uFF0C`open` \u9898\u4E00\u65E6\u5931\u53BB\u5EA7\u4F4D \u2014\u2014 \u5237\u65B0\u3001\u540E\u53F0\u59D4\u6258 \u2014\u2014 \u5C31\u6CA1\u6709\u4F5C\u7B54\u901A\u9053\uFF09\uFF0C\u9884\u89C8\u53EA\u80FD\u5982\u5B9E\u53EA\u8BFB\uFF1B\u5BA1\u6279\u662F**\u5728\u7EBF\u8BF7\u6C42**\uFF08\u5BA1\u8BA1\u4E8B\u4EF6\u867D\u843D\u4F1A\u8BDD\u65E5\u5FD7\uFF0C\u4F46\u6CA1\u6709\u300C\u672A\u51B3\u300D\u6295\u5F71\uFF09\uFF0C\u5F52\u6863 / \u5DF2\u7ED3\u675F\u4F1A\u8BDD\u6C38\u8FDC\u6CA1\u6709\uFF1B\u9898\u5361\u53EA\u6709\u8BE5\u4F1A\u8BDD\u6B64\u523B\u771F\u5728\u5F85\u7B54\u65F6\u624D\u6709\uFF1B\u9884\u89C8\u56E0\u6B64**\u53EF\u9009\u5730\u53EF\u5199**\uFF08\u70B9\u6309\u94AE\u4F1A\u771F\u6B63\u4F5C\u7B54\uFF0C\u4E0E\u5B98\u65B9\u89C6\u56FE\u5148\u7B54\u8005\u751F\u6548\uFF09\u3002",
-        "en": '**Two "waiting for you" cards** render at the top of the footer stack (the equivalent of the official composer takeover / question panel), and the footer divider hides itself while one is present (the official side has no line there): the `waiting for approval` card is styled purely by the official `ApprovalPanel.module.css` classes, and its "Reject / Allow once" buttons call that pending approval\u2019s own `answer()`, so it vanishes once answered; the `pending question panel` is a 1:1 copy of the official `ui-user-questions` `QuestionComposer` (group header / question / option rows with number or checkbox, label, recommended badge and description / custom answer field / pager / skip / submit), and picking and submitting go through the official carrier\u2019s own `answer()` \u2014 the same path the official panel uses (waterfall or reply RPC), so both close together; without the carrier it falls back to the read-only projection, drawn in the same shape (options visible, not clickable). Both cards require the host `uiSession` service as `openSessionView`\u2019s fifth argument, and the question card also takes `userQuestionPanels` as the sixth when it should be recoverable after being hidden (the dialog calls `reveal` once when it sees a question without a carrier); without them the preview stays strictly read-only and draws nothing. Four limits: a question whose carrier is gone from the client (the official side only recreates carriers in the `continued` state, so an `open` question that lost its seat \u2014 reload, background delegation \u2014 has no answer channel) can only be shown read-only; approvals are **live requests** (the audit events do land in the session log, but nothing projects "undecided"), so archived / finished sessions never have one; a question card exists only while that session is really waiting for an answer; and the preview thus becomes **optionally writable** (clicking really answers; whoever answers first wins against the official view).'
+        "zh": "**\u4E24\u7C7B\u300C\u7B49\u7528\u6237\u8868\u6001\u300D\u7684\u5361**\u753B\u5728\u5E95\u680F\u6808\u9876\u90E8\uFF08\u7B49\u4EF7\u5B98\u65B9\u7684\u8F93\u5165\u6846\u63A5\u7BA1 / \u9898\u9762\u677F\u4F4D\u7F6E\uFF09\uFF0C\u6709\u5361\u65F6\u5E95\u680F\u5206\u9694\u7EBF\u81EA\u52A8\u5173\u6389\uFF08\u5B98\u65B9\u90A3\u91CC\u6CA1\u6709\u7EBF\uFF09\uFF1A`\u7B49\u5F85\u5BA1\u6279`\u5361\u7684\u5916\u89C2\u5149\u6302\u5B98\u65B9 `ApprovalPanel.module.css` \u7C7B\u540D\uFF0C\u300C\u62D2\u7EDD / \u5141\u8BB8\u4E00\u6B21\u300D\u76F4\u63A5\u8C03\u8BE5\u5BA1\u6279\u5BF9\u8C61\u81EA\u5DF1\u7684 `answer()`\uFF0C\u7B54\u5B8C\u81EA\u884C\u6D88\u5931\uFF1B`\u5F85\u7B54\u9898\u9762\u677F`\u6309\u5B98\u65B9 `ui-user-questions` \u7684 `QuestionComposer` 1:1 \u590D\u523B\uFF08\u9898\u7EC4\u6807\u9898 / \u9898\u5E72 / \u9009\u9879\u884C\uFF08\u5E8F\u53F7\u6216\u590D\u9009\u6846\u3001\u6807\u7B7E\u3001\u63A8\u8350\u5FBD\u6807\u3001\u63CF\u8FF0\uFF09/ \u81EA\u5B9A\u4E49\u7B54\u6848\u6846 / \u5206\u9875 / \u8DF3\u8FC7 / \u63D0\u4EA4\uFF09\uFF0C\u70B9\u540D\u3001\u9009\u4E2D\u3001\u4F5C\u7B54\u90FD\u8D70\u5B98\u65B9\u8F7D\u4F53\u81EA\u5DF1\u7684 `answer()` \u2014\u2014 \u4E0E\u5B98\u65B9\u9898\u9762\u677F\u540C\u4E00\u6761\u8DEF\uFF08waterfall \u6216\u8865\u7B54 RPC\uFF09\uFF0C\u7B54\u5B8C\u4E24\u5904\u4E00\u8D77\u6536\uFF1B\u53D6\u4E0D\u5230\u8F7D\u4F53\u65F6\u9000\u56DE\u53EA\u8BFB\u6295\u5F71\uFF0C\u4ECD\u6309\u540C\u4E00\u5F62\u6001\u753B\uFF08\u6709\u9009\u9879\u3001\u4E0D\u53EF\u70B9\uFF09\u3002`uiSession` \u662F\u5BF9\u8C61\u5165\u53C2\u7684**\u5FC5\u586B**\u9879\uFF08\u5BBF\u4E3B\u6052\u5728\u7684\u670D\u52A1\uFF0C\u5B98\u65B9 ui-approval / ui-user-questions \u540C\u6837\u628A\u5B83\u5217\u4E3A\u5FC5\u9700 inject\uFF09\uFF0C\u5BA1\u6279\u5361\u4E0E\u9898\u5361\u6D3B\u4F53\u90FD\u4ECE\u8FD9\u91CC\u8BFB\uFF1B\u9898\u5361\u8FD8\u60F3\u8981\u300C\u88AB\u6536\u8D77\u540E\u80FD\u653E\u56DE\u6765\u300D\u53EF\u518D\u7ED9 `questionPanels`\uFF08\u5F39\u7A97\u89C1\u300C\u6709\u9898\u65E0\u8F7D\u4F53\u300D\u4F1A\u81EA\u52A8\u8C03\u4E00\u6B21 `reveal`\uFF09\u3002\u80FD\u529B\u72B6\u6001\u7528 `Capability` \u4E09\u6001\u663E\u5F0F\u8868\u8FBE\uFF1A`ready` + \u9762\u65E0\u503C = \u6B64\u523B\u6CA1\u5F85\u529E\uFF0C`absent/invalid` = \u63A5\u7EBF/\u5951\u7EA6\u95EE\u9898\uFF08\u5E26\u539F\u56E0\uFF0C\u53EF\u5728 `view.diagnostics` \u67E5\u5230\uFF09\uFF0C\u4E0D\u518D\u9759\u9ED8\u3002\u56DB\u6761\u8FB9\u754C\uFF1A\u9898\u5361\u82E5\u5728\u5BA2\u6237\u7AEF\u5DF2\u5F7B\u5E95\u6CA1\u6709\u8F7D\u4F53\uFF08\u5B98\u65B9\u53EA\u5728 `continued` \u6001\u81EA\u5EFA\u8F7D\u4F53\uFF0C`open` \u9898\u4E00\u65E6\u5931\u53BB\u5EA7\u4F4D \u2014\u2014 \u5237\u65B0\u3001\u540E\u53F0\u59D4\u6258 \u2014\u2014 \u5C31\u6CA1\u6709\u4F5C\u7B54\u901A\u9053\uFF09\uFF0C\u9884\u89C8\u53EA\u80FD\u5982\u5B9E\u53EA\u8BFB\uFF1B\u5BA1\u6279\u662F**\u5728\u7EBF\u8BF7\u6C42**\uFF08\u5BA1\u8BA1\u4E8B\u4EF6\u867D\u843D\u4F1A\u8BDD\u65E5\u5FD7\uFF0C\u4F46\u6CA1\u6709\u300C\u672A\u51B3\u300D\u6295\u5F71\uFF09\uFF0C\u5F52\u6863 / \u5DF2\u7ED3\u675F\u4F1A\u8BDD\u6C38\u8FDC\u6CA1\u6709\uFF1B\u9898\u5361\u53EA\u6709\u8BE5\u4F1A\u8BDD\u6B64\u523B\u771F\u5728\u5F85\u7B54\u65F6\u624D\u6709\uFF1B\u9884\u89C8\u56E0\u6B64**\u53EF\u9009\u5730\u53EF\u5199**\uFF08\u70B9\u6309\u94AE\u4F1A\u771F\u6B63\u4F5C\u7B54\uFF0C\u4E0E\u5B98\u65B9\u89C6\u56FE\u5148\u7B54\u8005\u751F\u6548\uFF09\u3002",
+        "en": '**Two "waiting for you" cards** render at the top of the footer stack (the equivalent of the official composer takeover / question panel), and the footer divider hides itself while one is present (the official side has no line there): the `waiting for approval` card is styled purely by the official `ApprovalPanel.module.css` classes, and its "Reject / Allow once" buttons call that pending approval\u2019s own `answer()`, so it vanishes once answered; the `pending question panel` is a 1:1 copy of the official `ui-user-questions` `QuestionComposer` (group header / question / option rows with number or checkbox, label, recommended badge and description / custom answer field / pager / skip / submit), and picking and submitting go through the official carrier\u2019s own `answer()` \u2014 the same path the official panel uses (waterfall or reply RPC), so both close together; without the carrier it falls back to the read-only projection, drawn in the same shape (options visible, not clickable). `uiSession` is a **required** field of the object argument (an always-present host service, also a required inject of the official ui-approval / ui-user-questions); both cards read from it. The question card additionally takes `questionPanels` to be recoverable after being hidden (the dialog calls `reveal` once when it sees a question without a carrier). Capability states are explicit: `ready` with an empty face means no pending item now; `absent/invalid` mean a wiring/contract problem (with a reason, visible in `view.diagnostics`) and draw no card - never silent. Four limits: a question whose carrier is gone from the client (the official side only recreates carriers in the `continued` state, so an `open` question that lost its seat \u2014 reload, background delegation \u2014 has no answer channel) can only be shown read-only; approvals are **live requests** (the audit events do land in the session log, but nothing projects "undecided"), so archived / finished sessions never have one; a question card exists only while that session is really waiting for an answer; and the preview thus becomes **optionally writable** (clicking really answers; whoever answers first wins against the official view).'
       },
       {
         "zh": "**\u5185\u5BB9\u63D2\u69FD**\uFF08\u90FD\u53EF\u9009\uFF0C\u90FD\u662F `ReactNode`\uFF0C\u7F3A\u7701\u4E0D\u6E32\u67D3 \u2014\u2014 DOM \u4E0E\u4E0D\u4F20\u65F6\u9010\u5B57\u4E00\u81F4\uFF09\uFF1A`title` \u6362\u6807\u9898\u884C\uFF08sessionId \u526F\u6807\u9898\u884C\u4ECD\u5728\uFF09\uFF1B`header` \u6574\u5757\u6362\u5DE6\u4FA7\u6807\u9898\u533A\uFF08\u8FDE sessionId \u884C\u4E00\u8D77\uFF0C\u5F52\u6863\u5FBD\u6807\u6539\u6302\u52A8\u4F5C\u533A\u6700\u524D\uFF09\uFF1B`headerActions` \u8FFD\u52A0\u5728\u300C\u7EE7\u7EED\u5BF9\u8BDD\u300D**\u5DE6\u8FB9**\uFF08\u7EE7\u7EED\u5BF9\u8BDD\u4E0E \u2715 \u6052\u5C45\u53F3\uFF09\uFF1B`bodyHeader` \u843D\u5728\u4F1A\u8BDD\u6EDA\u52A8\u5BB9\u5668\u5185\u6700\u9876\uFF08\u81EA\u5E26\u56FA\u5B9A\u4E0B\u8FB9\u8DDD `--dshpc-space-3`\uFF0C\u4E0D\u8DDF\u968F\u76F8\u90BB\u9879\u7684 margin\uFF09\uFF1B`bodyFooter` \u843D\u5728\u6700\u540E\u4E00\u6761\u56DE\u590D\u4E0B\u65B9\u3001\u4EA4\u4ED8\u6587\u4EF6 / \u53D8\u66F4\u5361\u4E4B\u540E\u3001\u590D\u5236 / \u5206\u652F / \u7528\u91CF\u64CD\u4F5C\u884C\u4E4B\u4E0A\uFF08\u672B\u5C3E\u6CA1\u6709\u56DE\u590D\u65F6\u9000\u56DE\u6D41\u7684\u672B\u5C3E\uFF09\u3002\u4E24\u4E2A\u5185\u5BB9\u69FD\u90FD\u968F\u4F1A\u8BDD\u4E00\u8D77\u6EDA\uFF0C\u52A0\u8F7D\u4E2D / \u7A7A / \u51FA\u9519 / \u6B63\u5E38\u56DB\u6001\u90FD\u6E32\u67D3\u3002\u69FD\u5185\u5BB9\u7531\u8C03\u7528\u65B9\u81EA\u5DF1\u6E32\u67D3\uFF0C\u6838\u5FC3\u4E0D\u53D6\u6570\u3001\u4E0D\u505A\u6570\u636E\u6CE8\u5165\uFF1B\u5F39\u7A97\u4E0E\u8C03\u7528\u65B9\u5728\u540C\u4E00\u6587\u6863\u5185\uFF0C\u69FD\u91CC\u76F4\u63A5\u7528 `--dshpc-*` token \u4E0E\u6838\u5FC3\u6837\u5F0F\u5373\u53EF\u751F\u6548\u3002\u6807\u9898\u662F\u4E00\u6574\u5757 `ReactNode`\uFF0C\u653E\u94FE\u63A5 / \u6807\u7B7E / \u6309\u94AE\u90FD\u884C\uFF08\u70B9\u51FB\u4E0D\u4F1A\u5192\u6CE1\u5173\u7A97\uFF09\uFF1B\u6587\u5B57\u4E0E\u5FBD\u6807\u6DF7\u6392\u65F6\u7528 `inline-flex` + `align-items:center` \u5305\u4E00\u5C42\uFF0C\u5426\u5219\u5FBD\u6807\u4F1A\u8D34\u57FA\u7EBF\u663E\u5F97\u4E0B\u6C89\u3002",
@@ -67270,12 +67543,12 @@ var docData = {
         "rows": [
           {
             "name": "openSessionView",
-            "type": "(sessions, uiConversation, id, retainSource?, uiSession?, questionPanels?) => SessionViewTarget | null",
+            "type": "(request: OpenSessionViewRequest) => SessionViewTarget | null",
             "def": "\u2014",
             "required": "\u662F",
             "desc": {
-              "zh": "\u5EFA\u6570\u636E\u94FE\uFF1Aretain \u2192 binding \u2192 open \u2192 target(chat)\uFF1B\u4E0D\u53EF\u89E3\u6790\u8FD4\u56DE null\u3002\u7B2C\u4E94\u53C2 `uiSession` \u63A5\u5BA1\u6279/\u9898\u5361\u6D3B\u4F53\uFF0C\u7B2C\u516D\u53C2 `userQuestionPanels` \u63A5\u9898\u5361\u300C\u653E\u56DE\u5EA7\u4F4D\u300D\u5165\u53E3",
-              "en": 'Builds the chain retain \u2192 binding \u2192 open \u2192 target(chat); null when unresolvable. The 5th argument `uiSession` wires the live approval/question carriers, the 6th `userQuestionPanels` the question card\u2019s "put back in the seat" entry'
+              "zh": "\u5EFA\u6570\u636E\u94FE\uFF1Aretain \u2192 binding \u2192 open \u2192 target(chat)\uFF1B\u4E0D\u53EF\u89E3\u6790\u8FD4\u56DE null\u3002\u5BF9\u8C61\u5165\u53C2\u91CC `uiSession` \u5FC5\u586B\uFF08\u5BBF\u4E3B\u6052\u5728\u670D\u52A1\uFF0C\u5BA1\u6279/\u9898\u5361\u6D3B\u4F53\u90FD\u4ECE\u5B83\u8BFB\uFF09\uFF0C`questionPanels` \u53EF\u9009\uFF08\u9898\u5361\u300C\u653E\u56DE\u5EA7\u4F4D\u300D\u5165\u53E3\uFF09",
+              "en": "Builds the chain retain \u2192 binding \u2192 open \u2192 target(chat); null when unresolvable. Object argument: `uiSession` is required (always-present host service, source of live approval/question carriers); `questionPanels` optional (question card put-back entry)"
             }
           },
           {
@@ -67306,21 +67579,39 @@ var docData = {
             }
           },
           {
-            "name": "pendingApproval",
-            "type": "SnapshotFace<PendingApprovalFace | undefined> | null",
-            "def": "null",
+            "name": "canLoadOlder",
+            "type": "boolean",
+            "def": "\u2014",
             "desc": {
-              "zh": "\u300C\u7B49\u5F85\u5BA1\u6279\u300D\u5728\u7EBF\u8BF7\u6C42\u9762\uFF08`uiSession.sessionStatus` \u6D3E\u751F\uFF09\uFF1A\u53EA\u5728\u8BE5\u4F1A\u8BDD\u6B64\u523B\u771F\u5728\u7B49\u5BA1\u6279\u65F6\u6709\u503C\uFF1Bnull = \u6CA1\u7ED9 uiSession",
-              "en": "Live approval surface (from `uiSession.sessionStatus`): a value only while that session is actually waiting; null = no `uiSession` passed"
+              "zh": "\u5BBF\u4E3B\u662F\u5426\u771F\u7ED9\u4E86 `session.loadOlder`\uFF1B`hasMore=true` \u4F46\u5B83\u7F3A\u5E2D\u65F6\u4E3A false\uFF0CUI \u636E\u6B64\u7981\u7528\u300C\u52A0\u8F7D\u66F4\u65E9\u300D\u5E76\u5199\u8BCA\u65AD",
+              "en": 'Whether the host really provides `session.loadOlder`; false when `hasMore=true` but the method is missing, so the UI disables "load older" and records a diagnostic'
+            }
+          },
+          {
+            "name": "loadImage",
+            "type": "MessageImageLoader | undefined",
+            "def": "undefined",
+            "desc": {
+              "zh": "\u7ED1\u5B9A\u672C\u4F1A\u8BDD\u7684\u5B98\u65B9 `uiConversation.imageUrl`\uFF1B\u7F3A\u5E2D\u65F6\u56FE\u7247\u5757\u964D\u7EA7\u6210\u6587\u672C\u5360\u4F4D\uFF0C\u4E0D\u753B\u7A7A\u6846",
+              "en": "Official `uiConversation.imageUrl` bound to this session; when absent, images fall back to a text placeholder instead of an empty frame"
+            }
+          },
+          {
+            "name": "pendingApproval",
+            "type": "Capability<PendingApprovalFace | undefined>",
+            "def": "\u2014",
+            "desc": {
+              "zh": "\u300C\u7B49\u5F85\u5BA1\u6279\u300D\u80FD\u529B\uFF08`uiSession.sessionStatus` \u6D3E\u751F\uFF09\uFF1A`status=ready` \u65F6 `face.getSnapshot()` \u624D\u8868\u8FBE\u300C\u6B64\u523B\u6709\u65E0\u5F85\u5BA1\u6279\u300D\uFF1B`absent/invalid` \u5E26\u539F\u56E0\uFF0C\u4E0D\u753B\u5361\u4F46\u53EF\u8BCA\u65AD",
+              "en": "Approval capability (from `uiSession.sessionStatus`): only `status=ready` exposes `face.getSnapshot()` for waiting-now; `absent/invalid` carry a reason and draw no card"
             }
           },
           {
             "name": "pendingQuestion",
-            "type": "SnapshotFace<PendingQuestionFace | undefined> | null",
-            "def": "null",
+            "type": "Capability<PendingQuestionFace | undefined>",
+            "def": "\u2014",
             "desc": {
-              "zh": "\u300C\u5F85\u7B54\u9898\u9762\u677F\u300D\u7684\u6D3B\u4F53\uFF08`uiSession.sessionStatus.pendingInteraction`\uFF0Ckind=question\uFF09\uFF1A\u6709\u5B83\u624D\u80FD\u4F5C\u7B54\uFF0C`answer()` \u5C31\u662F\u5B98\u65B9\u9898\u9762\u677F\u90A3\u6761\u8DEF\uFF1Bnull = \u6CA1\u7ED9 uiSession / \u5BBF\u4E3B\u6CA1\u88C5\u9898\u9762\u677F\u5916\u58F3\u5305",
-              "en": "Live pending-question carrier (from `uiSession.sessionStatus.pendingInteraction`, kind=question): the only answer path, the same `answer()` the official panel uses; null = no `uiSession` / host shell package missing"
+              "zh": "\u300C\u5F85\u7B54\u9898\u9762\u677F\u300D\u6D3B\u4F53\u80FD\u529B\uFF08kind=question\uFF09\uFF1A`ready` \u4E14\u9762\u6709\u503C\u624D\u80FD\u4F5C\u7B54\uFF0C`answer()` \u662F\u5B98\u65B9\u9762\u677F\u540C\u4E00\u6761\u8DEF\uFF1B`absent/invalid` \u9000\u56DE\u53EA\u8BFB\u6295\u5F71",
+              "en": "Live pending-question capability (kind=question): answerable only when `ready` with a value; `answer()` is the official path; `absent/invalid` falls back to read-only projection"
             }
           },
           {
@@ -67328,17 +67619,17 @@ var docData = {
             "type": "((callId: string) => boolean) | null",
             "def": "null",
             "desc": {
-              "zh": "\u628A\u5B98\u65B9\u9898\u9762\u677F\u653E\u56DE composer\uFF08\u5B98\u65B9 `userQuestionPanels.reveal`\uFF09\uFF1A\u9898\u5361\u88AB\u6536\u8D77\u540E\u8F7D\u4F53\u4F1A\u4ECE `pendingInteraction` \u4E0A\u6D88\u5931\uFF0C\u8C03\u5B83\u4E00\u6B21\u5C31\u80FD\u56DE\u6765\u3001\u9884\u89C8\u91CC\u7684\u9762\u677F\u968F\u4E4B\u53EF\u4F5C\u7B54\uFF1Bnull = \u8C03\u7528\u65B9\u6CA1\u7ED9\u8BE5\u670D\u52A1",
-              "en": "Puts the official question panel back in the composer (official `userQuestionPanels.reveal`): a hidden card drops off `pendingInteraction`, and one call brings it back so the preview panel becomes answerable; null = service not passed by the caller"
+              "zh": "\u628A\u5B98\u65B9\u9898\u9762\u677F\u653E\u56DE composer\uFF08\u5B98\u65B9 `userQuestionPanels.reveal`\uFF09\uFF1A\u9898\u5361\u88AB\u6536\u8D77\u540E\u8F7D\u4F53\u4F1A\u4ECE `pendingInteraction` \u4E0A\u6D88\u5931\uFF0C\u8C03\u5B83\u4E00\u6B21\u5C31\u80FD\u56DE\u6765\u3001\u9884\u89C8\u91CC\u7684\u9762\u677F\u968F\u4E4B\u53EF\u4F5C\u7B54\uFF1Bnull = \u8C03\u7528\u65B9\u6CA1\u7ED9\u8BE5\u670D\u52A1\u6216 `reveal` \u5F62\u72B6\u4E0D\u5408\u6CD5\uFF08\u540E\u8005\u5199 diagnostics\uFF09",
+              "en": "Puts the official question panel back in the composer (official `userQuestionPanels.reveal`): a hidden card drops off `pendingInteraction`, and one call brings it back so the preview panel becomes answerable; null = service not passed or `reveal` is not a function (diagnosed)"
             }
           },
           {
             "name": "pendingQuestions",
-            "type": "SnapshotFace<PendingQuestionSet | null> | null",
-            "def": "null",
+            "type": "Capability<PendingQuestionSet | null>",
+            "def": "\u2014",
             "desc": {
-              "zh": "\u300C\u9009\u62E9\u9898\u5361\u300D\u7684\u53EA\u8BFB\u515C\u5E95\uFF08\u5B98\u65B9 `userQuestions` \u6295\u5F71\u91CC\u7684\u7B2C\u4E00\u7EC4\u5F85\u7B54\uFF09\uFF1A\u6D3B\u4F53\u7F3A\u5E2D\u65F6\u7528\u5B83\u6309\u5B98\u65B9\u9762\u677F\u5F62\u6001\u53EA\u8BFB\u6E32\u67D3\uFF08\u6709\u9009\u9879\u3001\u4E0D\u53EF\u70B9\uFF09\uFF1Bnull = \u5BBF\u4E3B\u6CA1\u6CE8\u518C\u8BE5\u6295\u5F71",
-              "en": "Read-only fallback for the question card (first pending set in the official `userQuestions` projection): used only when the live carrier is absent, rendered in the official panel shape (options shown, not clickable); null = projection not registered"
+              "zh": "\u300C\u9009\u62E9\u9898\u5361\u300D\u7684\u53EA\u8BFB\u515C\u5E95\u80FD\u529B\uFF08\u5B98\u65B9 `userQuestions` \u6295\u5F71\u91CC\u7684\u7B2C\u4E00\u7EC4\u5F85\u7B54\uFF09\uFF1A\u6D3B\u4F53\u7F3A\u5E2D\u65F6\u7528\u5B83\u6309\u5B98\u65B9\u9762\u677F\u5F62\u6001\u53EA\u8BFB\u6E32\u67D3\uFF08\u6709\u9009\u9879\u3001\u4E0D\u53EF\u70B9\uFF09\uFF1Babsent = \u5BBF\u4E3B\u6CA1\u6CE8\u518C\u8BE5\u6295\u5F71",
+              "en": "Read-only fallback capability for the question card (first pending set in the official `userQuestions` projection): used only when the live carrier is absent, rendered in the official panel shape (options shown, not clickable); absent = projection not registered"
             }
           },
           {
@@ -67348,6 +67639,15 @@ var docData = {
             "desc": {
               "zh": "\u5411\u524D\u7FFB\u4E00\u9875\u66F4\u65E9\u7684\u5386\u53F2",
               "en": "Page backward through older history"
+            }
+          },
+          {
+            "name": "diagnostics",
+            "type": "readonly SessionDiagnostic[]",
+            "def": "[]",
+            "desc": {
+              "zh": "\u80FD\u529B absent / invalid \u4EE5\u53CA\u9996\u62CD\u4E4B\u540E\u5951\u7EA6\u6F02\u79FB\u7684\u7ED3\u6784\u5316\u539F\u56E0\uFF08\u82F1\u6587 reason\uFF0C\u53EA\u8FDB\u8BCA\u65AD\u4E0D\u4E0A\u754C\u9762\u6587\u6848\uFF09\uFF0C\u53EF\u4F9B\u8C03\u7528\u65B9\u5C55\u793A\u6216\u4E0A\u62A5\uFF1B\u968F\u8FD0\u884C\u65F6\u6F02\u79FB\u8FFD\u52A0",
+              "en": "Structured reasons for absent / invalid capabilities and post-first-read contract drift (English reason, diagnostics only, no UI copy); callers may display or report them; appended on runtime drift"
             }
           },
           {
@@ -67515,7 +67815,7 @@ var docData = {
       {
         "id": "session-usage",
         "lang": "tsx",
-        "src": "import { openSessionView, openSessionReview, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// \u5BBF\u4E3B\u670D\u52A1\u7531\u8C03\u7528\u65B9\u6CE8\u5165\uFF1Asessions \u2190 dsh-api-session-controller\u3001\n//   uiConversation \u2190 dsh-client-ui-conversation\nconst view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId,\n    view,\n    title: '\u955C\u50CF\u5347\u7EA7\u65E5\u62A5',                      // \u6807\u9898\u884C\uFF0C\u7F3A\u7701\u300C\u4F1A\u8BDD\u9884\u89C8\u300D\n    // \u63D2\u69FD\uFF08\u90FD\u53EF\u9009\uFF0C\u7F3A\u7701\u4E0D\u6E32\u67D3 \u2014\u2014 DOM \u4E0E\u4E0D\u4F20\u65F6\u4E00\u81F4\uFF09\uFF1A\n    // \u6807\u9898\u884C\u52A0\u8282\u70B9\uFF0CsessionId \u884C\u4ECD\u5728\uFF1B\u6587\u5B57\u4E0E\u5FBD\u6807\u6DF7\u6392\u8981\u7528 inline-flex\uFF0C\u5426\u5219\u5FBD\u6807\u8D34\u57FA\u7EBF\u4F1A\u4E0B\u6C89\n    // title: h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },\n    //   '\u65E5\u62A5', h(Chip, { size: 'xs' }, '\u8FD0\u884C\u4E2D')),\n    // header: h(TaskHead, { taskId }),         // \u6574\u5757\u6362\u5DE6\u4FA7\u6807\u9898\u533A\uFF08\u542B sessionId \u884C\uFF1B\u5F52\u6863\u5FBD\u6807\u6539\u6302\u52A8\u4F5C\u533A\u6700\u524D\uFF09\n    // headerActions: h(Button, null, '\u5BFC\u51FA'),   // \u6392\u5728\u300C\u7EE7\u7EED\u5BF9\u8BDD\u300D\u5DE6\u8FB9\uFF08\u7EE7\u7EED\u5BF9\u8BDD\u4E0E \u2715 \u6052\u5C45\u53F3\uFF09\n    // bodyHeader: h(ContextBar),               // \u4F1A\u8BDD\u6EDA\u52A8\u5BB9\u5668\u5185\u6700\u9876\uFF0C\u968F\u4F1A\u8BDD\u6EDA\n    // bodyFooter: h(SessionSummary),           // \u4EA4\u4ED8\u6587\u4EF6\u4E4B\u540E\u3001\u590D\u5236/\u5206\u652F/\u7528\u91CF\u64CD\u4F5C\u884C\u4E4B\u4E0A\uFF1B\u6CA1\u56DE\u590D\u5219\u5728\u6700\u5E95\n    onClose: () => { view.dispose(); setOpen(false) },   // \u5173\u95ED\u5FC5\u987B dispose\n    // \u7EED\u804A\uFF08\u53EF\u9009\uFF09\uFF1Afork \u5F00\u5206\u652F \u2192 \u8DF3\u5B98\u65B9\u4F1A\u8BDD\u533A\uFF1B\u7F3A openHostSession \u624D\u4E0D\u6E32\u67D3\u8BE5\u5165\u53E3\n    forkSession: (id, atSeq) => sessions.fork({ sessionId: id, increaseTitle: true, atSeq }),\n    openHostSession: (id) => uiWorkspace.openSession(id),\n    // \u6682\u5B58\u8F93\u5165\u6846\uFF08\u53EF\u9009\uFF09\uFF1A\u7531\u8C03\u7528\u65B9 fork + \u53D1\u9996\u8F6E + \u8DF3\u8F6C\n    onContinue: async (message) => {\n      const child = await forkSession(sessionId)\n      await hostContinue(child, message)\n      openHostSession(child)\n    },\n    // \u6587\u4EF6\u6253\u5F00\u51FA\u53E3\uFF1A\u7ED9\u4E00\u4E2A\u843D\u70B9\u5373\u53EF\uFF08\u5143\u7D20\u6216\u9009\u62E9\u5668\uFF09\uFF0C\u6838\u5FC3\u81EA\u5E26\u53F3\u4FA7\u5206\u680F\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: '#page-row', path, sessionId: sid, line: opts?.line }),\n    // \u53D8\u66F4\u6587\u4EF6\u5BA1\u9605\uFF1A\u4E00\u884C\u6253\u5F00\u90A3\u6B21\u6539\u52A8\u7684 diff\uFF08\u9762\u677F / \u5173\u95ED\u94AE\u5168\u5F52\u6838\u5FC3\uFF09\n    onOpenReview: (locator) => openSessionReview({ mount: '#page-row', locator }),\n    // \u5F52\u6863\u6001\u4E0D\u7528\u4F20\uFF1A\u6838\u5FC3\u8BA2\u9605\u5B98\u65B9 workspaces \u5FEB\u7167\uFF08apply \u91CC connectHost \u63A5\u7EBF\u4E00\u6B21\u5373\u53EF\uFF09\n    t,                                          // \u53EF\u9009\uFF0C\u8986\u76D6\u6587\u6848\n  })\n}"
+        "src": "import { openSessionView, openSessionReview, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// \u5BBF\u4E3B\u670D\u52A1\u7531\u8C03\u7528\u65B9\u6CE8\u5165\uFF1Asessions \u2190 dsh-api-session-controller\u3001\n//   uiConversation \u2190 dsh-client-ui-conversation\u3001uiSession \u2190 dsh-client-ui-session\uFF08\u5BBF\u4E3B\u6052\u5728\uFF09\nconst view = openSessionView({\n  sessions, uiConversation, sessionId,\n  uiSession,                              // \u5FC5\u586B\uFF1A\u5BA1\u6279\u5361 / \u9898\u5361\u6D3B\u4F53\u7684\u552F\u4E00\u6570\u636E\u6E90\n  retainSource: 'dsh-task-reminder',      // \u5199\u8FDB\u5BBF\u4E3B retainedBy \u7684\u952E\n  // questionPanels,                      // \u53EF\u9009\uFF1A\u9898\u5361\u88AB\u6536\u8D77\u540E\u7684\u53EC\u56DE\u5165\u53E3\n})\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId,\n    view,\n    title: '\u955C\u50CF\u5347\u7EA7\u65E5\u62A5',                      // \u6807\u9898\u884C\uFF0C\u7F3A\u7701\u300C\u4F1A\u8BDD\u9884\u89C8\u300D\n    // \u63D2\u69FD\uFF08\u90FD\u53EF\u9009\uFF0C\u7F3A\u7701\u4E0D\u6E32\u67D3 \u2014\u2014 DOM \u4E0E\u4E0D\u4F20\u65F6\u4E00\u81F4\uFF09\uFF1A\n    // \u6807\u9898\u884C\u52A0\u8282\u70B9\uFF0CsessionId \u884C\u4ECD\u5728\uFF1B\u6587\u5B57\u4E0E\u5FBD\u6807\u6DF7\u6392\u8981\u7528 inline-flex\uFF0C\u5426\u5219\u5FBD\u6807\u8D34\u57FA\u7EBF\u4F1A\u4E0B\u6C89\n    // title: h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },\n    //   '\u65E5\u62A5', h(Chip, { size: 'xs' }, '\u8FD0\u884C\u4E2D')),\n    // header: h(TaskHead, { taskId }),         // \u6574\u5757\u6362\u5DE6\u4FA7\u6807\u9898\u533A\uFF08\u542B sessionId \u884C\uFF1B\u5F52\u6863\u5FBD\u6807\u6539\u6302\u52A8\u4F5C\u533A\u6700\u524D\uFF09\n    // headerActions: h(Button, null, '\u5BFC\u51FA'),   // \u6392\u5728\u300C\u7EE7\u7EED\u5BF9\u8BDD\u300D\u5DE6\u8FB9\uFF08\u7EE7\u7EED\u5BF9\u8BDD\u4E0E \u2715 \u6052\u5C45\u53F3\uFF09\n    // bodyHeader: h(ContextBar),               // \u4F1A\u8BDD\u6EDA\u52A8\u5BB9\u5668\u5185\u6700\u9876\uFF0C\u968F\u4F1A\u8BDD\u6EDA\n    // bodyFooter: h(SessionSummary),           // \u4EA4\u4ED8\u6587\u4EF6\u4E4B\u540E\u3001\u590D\u5236/\u5206\u652F/\u7528\u91CF\u64CD\u4F5C\u884C\u4E4B\u4E0A\uFF1B\u6CA1\u56DE\u590D\u5219\u5728\u6700\u5E95\n    onClose: () => { view.dispose(); setOpen(false) },   // \u5173\u95ED\u5FC5\u987B dispose\n    // \u7EED\u804A\uFF08\u53EF\u9009\uFF09\uFF1Afork \u5F00\u5206\u652F \u2192 \u8DF3\u5B98\u65B9\u4F1A\u8BDD\u533A\uFF1B\u7F3A openHostSession \u624D\u4E0D\u6E32\u67D3\u8BE5\u5165\u53E3\n    forkSession: (id, atSeq) => sessions.fork({ sessionId: id, increaseTitle: true, atSeq }),\n    openHostSession: (id) => uiWorkspace.openSession(id),\n    // \u6682\u5B58\u8F93\u5165\u6846\uFF08\u53EF\u9009\uFF09\uFF1A\u7531\u8C03\u7528\u65B9 fork + \u53D1\u9996\u8F6E + \u8DF3\u8F6C\n    onContinue: async (message) => {\n      const child = await forkSession(sessionId)\n      await hostContinue(child, message)\n      openHostSession(child)\n    },\n    // \u6587\u4EF6\u6253\u5F00\u51FA\u53E3\uFF1A\u7ED9\u4E00\u4E2A\u843D\u70B9\u5373\u53EF\uFF08\u5143\u7D20\u6216\u9009\u62E9\u5668\uFF09\uFF0C\u6838\u5FC3\u81EA\u5E26\u53F3\u4FA7\u5206\u680F\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: '#page-row', path, sessionId: sid, line: opts?.line }),\n    // \u53D8\u66F4\u6587\u4EF6\u5BA1\u9605\uFF1A\u4E00\u884C\u6253\u5F00\u90A3\u6B21\u6539\u52A8\u7684 diff\uFF08\u9762\u677F / \u5173\u95ED\u94AE\u5168\u5F52\u6838\u5FC3\uFF09\n    onOpenReview: (locator) => openSessionReview({ mount: '#page-row', locator }),\n    // \u5F52\u6863\u6001\u4E0D\u7528\u4F20\uFF1A\u6838\u5FC3\u8BA2\u9605\u5B98\u65B9 workspaces \u5FEB\u7167\uFF08apply \u91CC connectHost \u63A5\u7EBF\u4E00\u6B21\u5373\u53EF\uFF09\n    t,                                          // \u53EF\u9009\uFF0C\u8986\u76D6\u6587\u6848\n  })\n}"
       },
       {
         "id": "session-data-chain",
@@ -67917,7 +68217,7 @@ var docData = {
       {
         "id": "integration-use-session",
         "lang": "tsx",
-        "src": "import { openSessionView, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// sessions / uiConversation \u540C\u6837\u4ECE ctx \u53D6\u51FA\uFF08\u61D2\u5F97\u53D6\u5C31\u7528\u5B98\u65B9 client \u670D\u52A1\uFF09\nconst view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId, view,\n    // \u5173\u95ED\u5FC5\u987B\u91CA\u653E retain \u5F15\u7528\n    onClose: () => { view.dispose(); setOpen(false) },\n    // \u6587\u4EF6\u51FA\u53E3\uFF1A\u5DF2\u7ECF\u70B9\u5F00\u7684\u90A3\u6761\u4F1A\u8BDD id \u4F1A\u4F5C\u4E3A\u7B2C\u4E8C\u53C2\u4F20\u8FDB\u6765\uFF08\u76F8\u5BF9\u8DEF\u5F84 / Office \u90FD\u6309\u5B83\u5B9A\u4F4D\uFF09\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: pageRowEl, path, sessionId: sid, line: opts?.line }),\n  })\n}"
+        "src": "import { openSessionView, SessionViewModal } from 'dsh-plugin-core/adv/session'\n\n// sessions / uiConversation \u540C\u6837\u4ECE ctx \u53D6\u51FA\uFF08\u61D2\u5F97\u53D6\u5C31\u7528\u5B98\u65B9 client \u670D\u52A1\uFF09\nconst view = openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource: 'dsh-task-reminder' })\nif (view !== null) {\n  h(SessionViewModal, {\n    sessionId, view,\n    // \u5173\u95ED\u5FC5\u987B\u91CA\u653E retain \u5F15\u7528\n    onClose: () => { view.dispose(); setOpen(false) },\n    // \u6587\u4EF6\u51FA\u53E3\uFF1A\u5DF2\u7ECF\u70B9\u5F00\u7684\u90A3\u6761\u4F1A\u8BDD id \u4F1A\u4F5C\u4E3A\u7B2C\u4E8C\u53C2\u4F20\u8FDB\u6765\uFF08\u76F8\u5BF9\u8DEF\u5F84 / Office \u90FD\u6309\u5B83\u5B9A\u4F4D\uFF09\n    onOpenFile: (path, sid, opts) => openFilePreview({ mount: pageRowEl, path, sessionId: sid, line: opts?.line }),\n  })\n}"
       },
       {
         "id": "integration-cleanup",
@@ -77070,9 +77370,9 @@ function ReferencePage() {
           "tbody",
           null,
           [
-            [t3("buildCore"), `v${"0.46.11"}`],
-            [t3("buildDemo"), `v${"0.46.11"}`],
-            [t3("buildStamp"), "261125-170724-410"]
+            [t3("buildCore"), `v${"0.47.0"}`],
+            [t3("buildDemo"), `v${"0.47.0"}`],
+            [t3("buildStamp"), "261210-173831-954"]
           ].map(
             ([label, value]) => (0, import_react110.createElement)(
               "tr",
@@ -77387,9 +77687,9 @@ function DemoPage() {
               lineHeight: "14px"
             }
           },
-          (0, import_react112.createElement)("span", null, `core v${"0.46.11"}`),
-          (0, import_react112.createElement)("span", null, `demo v${"0.46.11"}`),
-          (0, import_react112.createElement)("span", { style: { marginTop: "4px", fontSize: "9px" } }, "261125-170724-410")
+          (0, import_react112.createElement)("span", null, `core v${"0.47.0"}`),
+          (0, import_react112.createElement)("span", null, `demo v${"0.47.0"}`),
+          (0, import_react112.createElement)("span", { style: { marginTop: "4px", fontSize: "9px" } }, "261210-173831-954")
         )
       )
     ),

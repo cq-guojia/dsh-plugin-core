@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseOfficialCss, officialClass, officialModuleCount } from '../dist/adv/session/official-classes.js'
 import { openSessionView, DEFAULT_RETAIN_SOURCE } from '../dist/adv/session/open-session-view.js'
+import { capabilityDegraded } from '../dist/adv/session/faces.js'
 import { buildProcessGroups, toolActivity, processTitle } from '../dist/adv/session/mirror/process-groups.js'
 import {
   changesSummaryUrl,
@@ -84,6 +85,7 @@ function fakeHost(options = {}) {
       loadOlder() { calls.loadOlder += 1; return Promise.resolve() },
     },
   }
+  if (options.noLoadOlder === true) delete binding.session.loadOlder
   const sessions = {
     retain(target, opts) {
       calls.retain.push([target, opts])
@@ -95,15 +97,25 @@ function fakeHost(options = {}) {
   const uiConversation = {
     binding(_b) {
       if (options.uiThrows === true) throw new Error('inactive session')
-      return { target: (name) => { if (name !== 'chat') throw new Error('bad target'); return target } }
+      return { target: (name) => {
+        if (name !== 'chat') throw new Error('bad target')
+        if (options.targetThrows === true) throw new Error('target unavailable')
+        return target
+      } }
     },
   }
-  return { sessions, uiConversation, calls, isReleased: () => released }
+  const uiSession = {
+    sessionStatus: {
+      getSnapshot: () => new Map(),
+      subscribe: () => () => {},
+    },
+  }
+  return { sessions, uiConversation, uiSession, calls, isReleased: () => released }
 }
 
 test('openSessionView：retain（默认 source）→ binding → open → target 全链路', () => {
   const host = fakeHost()
-  const view = openSessionView(host.sessions, host.uiConversation, 's1')
+  const view = openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
   assert.notEqual(view, null)
   assert.deepEqual(host.calls.retain, [['s1', { source: DEFAULT_RETAIN_SOURCE }]])
   assert.equal(host.calls.open, 1, 'retain 后应探测拉尾页')
@@ -116,24 +128,25 @@ test('openSessionView：retain（默认 source）→ binding → open → target
 
 test('openSessionView：retain source 可参数化（写进宿主 retainedBy 的键）', () => {
   const host = fakeHost()
-  openSessionView(host.sessions, host.uiConversation, 's1', 'my-plugin')
+  openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession, retainSource: 'my-plugin' })
   assert.deepEqual(host.calls.retain, [['s1', { source: 'my-plugin' }]])
 })
 
 test('openSessionView：binding 取不到（retain 也没物化）时返回 null 且释放引用', () => {
   const host = fakeHost({ bindingUndefined: true })
-  assert.equal(openSessionView(host.sessions, host.uiConversation, 's1'), null)
+  assert.equal(openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession }), null)
   assert.equal(host.isReleased(), true)
 })
 
-test('openSessionView：uiConversation.binding 抛错（inactive）时返回 null', () => {
+test('openSessionView：uiConversation.binding 抛错（inactive）时返回 null 且释放引用', () => {
   const host = fakeHost({ uiThrows: true })
-  assert.equal(openSessionView(host.sessions, host.uiConversation, 's1'), null)
+  assert.equal(openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession }), null)
+  assert.equal(host.isReleased(), true)
 })
 
 test('openSessionView：retain 抛错不阻断（软着陆，继续尝试 binding）', () => {
   const host = fakeHost({ retainThrows: true })
-  const view = openSessionView(host.sessions, host.uiConversation, 's1')
+  const view = openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
   assert.notEqual(view, null, 'retain 抛错只告警，binding 仍有机会')
 })
 
@@ -516,15 +529,17 @@ test('openPendingApproval：只认 kind=approval 且可作答的域值，会话�
   const approval = { kind: 'approval', key: 'approval:1', toolName: 'bash', callId: 'c1', answerable: true, answer: async () => {} }
   let current = new Map([['s1', { pendingInteraction: approval }]])
   const listeners = new Set()
-  const face = openPendingApproval({
+  const cap = openPendingApproval({
     sessionStatus: {
       getSnapshot: () => current,
       subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
     },
   }, 's1')
+  assert.equal(cap.status, 'ready')
+  const face = cap.face
   assert.equal(face.getSnapshot(), approval)
   const statusOnly = { sessionStatus: { getSnapshot: () => current, subscribe: () => () => {} } }
-  assert.equal(openPendingApproval(statusOnly, 's2').getSnapshot(), undefined)
+  assert.equal(openPendingApproval(statusOnly, 's2').face.getSnapshot(), undefined)
   // 别的 pending-interaction 域（题卡等）一律当没有
   current = new Map([['s1', { pendingInteraction: { kind: 'question', key: 'q1', answer: () => {} } }]])
   for (const fn of listeners) fn()
@@ -535,10 +550,13 @@ test('openPendingApproval：只认 kind=approval 且可作答的域值，会话�
   assert.equal(face.getSnapshot(), undefined)
 })
 
-test('openPendingApproval：uiSession 缺席 / 无快照面时返回 null', () => {
-  assert.equal(openPendingApproval(undefined, 's1'), null)
-  assert.equal(openPendingApproval({}, 's1'), null)
-  assert.equal(openPendingApproval({ sessionStatus: { getSnapshot: () => new Map() } }, 's1'), null)
+test('openPendingApproval：无快照面 → absent；快照不是 Map → invalid（都带原因，不静默）', () => {
+  assert.equal(openPendingApproval({}, 's1').status, 'absent')
+  assert.equal(openPendingApproval({ sessionStatus: { getSnapshot: () => new Map() } }, 's1').status, 'absent')
+  const wrong = openPendingApproval({ sessionStatus: { getSnapshot: () => ({ s1: {} }), subscribe: () => () => {} } }, 's1')
+  assert.equal(wrong.status, 'invalid')
+  assert.match(wrong.reason, /Map-like/)
+  assert.ok('observed' in wrong)
 })
 
 test('openPendingQuestions：取投影里第一组 active，形状不对整体当没有', () => {
@@ -567,7 +585,9 @@ test('openPendingQuestions：取投影里第一组 active，形状不对整体�
       }
     },
   }
-  const face = openPendingQuestions(store)
+  const cap = openPendingQuestions(store)
+  assert.equal(cap.status, 'ready')
+  const face = cap.face
   // 引用稳定：投影没换 ⇒ 映射结果不换（useSyncExternalStore 不会死循环）
   assert.equal(face.getSnapshot(), face.getSnapshot())
   assert.deepEqual(face.getSnapshot().questions[0].options, [{ label: 'staging', description: '预发' }, { label: 'prod' }])
@@ -583,9 +603,54 @@ test('openPendingQuestions：取投影里第一组 active，形状不对整体�
   assert.equal(face.getSnapshot(), null)
 })
 
-test('openPendingQuestions：宿主没注册该投影时返回 null', () => {
-  assert.equal(openPendingQuestions(undefined), null)
-  assert.equal(openPendingQuestions({ faceOf: () => undefined }), null)
+test('openPendingQuestions：宿主没注册该投影时 absent，形状漂移 invalid', () => {
+  assert.equal(openPendingQuestions(undefined).status, 'absent')
+  assert.equal(openPendingQuestions({ faceOf: () => undefined }).status, 'absent')
+  const invalid = openPendingQuestions({ faceOf: () => ({
+    getSnapshot: () => ({ active: 'not-an-array', settled: [] }),
+    subscribe: () => () => {},
+  }) })
+  assert.equal(invalid.status, 'invalid')
+  assert.ok('observed' in invalid)
+})
+
+test('openPendingQuestions：未就绪空态（undefined / {} / 只有 settled）是 ready 无题，不是 invalid', () => {
+  // 官方自己用 projected?.active ?? []：投影还没落地 / 没题是正常的，误判 invalid 会给用户假降级标记。
+  for (const value of [undefined, null, {}, { settled: [] }]) {
+    const cap = openPendingQuestions({ faceOf: () => ({
+      getSnapshot: () => value,
+      subscribe: () => () => {},
+    }) })
+    assert.equal(cap.status, 'ready', `投影值 ${JSON.stringify(value)} 不该被当能力失效`)
+    assert.equal(cap.face.getSnapshot(), null)
+  }
+})
+
+test('openPendingQuestions：primitive 首拍也判 invalid（不能跳过形状闸）', () => {
+  for (const value of ['not-a-view', 42, true]) {
+    const cap = openPendingQuestions({ faceOf: () => ({
+      getSnapshot: () => value,
+      subscribe: () => () => {},
+    }) })
+    assert.equal(cap.status, 'invalid', `投影值 ${JSON.stringify(value)} 必须是契约漂移`)
+    assert.ok('observed' in cap)
+  }
+})
+
+test('openPendingQuestions：首拍 ready 后形状漂移 → 运行时降级 + 诊断', () => {
+  let current = { active: [] }
+  const issues = []
+  const cap = openPendingQuestions({ faceOf: () => ({
+    getSnapshot: () => current,
+    subscribe: () => () => {},
+  }) }, { onRuntimeIssue: (reason, observed) => issues.push({ reason, observed }) })
+  assert.equal(cap.status, 'ready')
+  assert.equal(capabilityDegraded(cap), false)
+  current = 'drifted'
+  assert.equal(cap.face.getSnapshot(), null)
+  assert.equal(capabilityDegraded(cap), true)
+  assert.equal(issues.length, 1)
+  assert.match(issues[0].reason, /drifted/)
 })
 
 test('pendingQuestionsFromNodes：未结算的 ask_user_question 调用 → 题卡（含选项）', () => {
@@ -630,14 +695,16 @@ test('openLiveQuestion：只认 kind=question 的活体载体，会话隔离、�
   const carrier = liveQuestionFixture()
   let current = new Map([['s1', { pendingInteraction: carrier }]])
   const listeners = new Set()
-  const face = openLiveQuestion({
+  const cap = openLiveQuestion({
     sessionStatus: {
       getSnapshot: () => current,
       subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
     },
   }, 's1')
+  assert.equal(cap.status, 'ready')
+  const face = cap.face
   assert.equal(face.getSnapshot(), carrier, '拿到的就是官方载体本体（作答/倒计时都在它身上）')
-  assert.equal(openLiveQuestion({ sessionStatus: { getSnapshot: () => current, subscribe: () => () => {} } }, 's2').getSnapshot(), undefined)
+  assert.equal(openLiveQuestion({ sessionStatus: { getSnapshot: () => current, subscribe: () => () => {} } }, 's2').face.getSnapshot(), undefined)
   // 审批域 / 计划审阅域都不是题卡
   current = new Map([['s1', { pendingInteraction: { kind: 'approval', key: 'a1', toolName: 'bash', answer: () => {} } }]])
   for (const fn of listeners) fn()
@@ -648,23 +715,59 @@ test('openLiveQuestion：只认 kind=question 的活体载体，会话隔离、�
   assert.equal(face.getSnapshot(), undefined)
 })
 
-test('openLiveQuestion：uiSession 缺席 / 无快照面 / 载体不能作答时一律当没有', () => {
-  assert.equal(openLiveQuestion(undefined, 's1'), null)
-  assert.equal(openLiveQuestion({}, 's1'), null)
-  assert.equal(openLiveQuestion({ sessionStatus: { getSnapshot: () => new Map() } }, 's1'), null)
-  const broken = [
+test('openLiveQuestion：无快照面 → absent；快照不是 Map → invalid；已知域形状错 → invalid；别的域 → ready 无值', () => {
+  assert.equal(openLiveQuestion({}, 's1').status, 'absent')
+  assert.equal(openLiveQuestion({ sessionStatus: { getSnapshot: () => new Map() } }, 's1').status, 'absent')
+  assert.equal(openLiveQuestion({ sessionStatus: { getSnapshot: () => ({ s1: {} }), subscribe: () => () => {} } }, 's1').status, 'invalid')
+  const malformed = [
     liveQuestionFixture({ answer: undefined }),
     liveQuestionFixture({ snapshot: undefined }),
     liveQuestionFixture({ questions: [] }),
-    liveQuestionFixture({ kind: 'plan-review' }),
-    null,
+    // subscribe 给了但不是函数 ⇒ QuestionPanel useEffect 会抛，拒绝当活体，且属契约漂移。
+    liveQuestionFixture({ subscribe: 'not-a-function' }),
   ]
-  for (const carrier of broken) {
-    const face = openLiveQuestion({
+  for (const carrier of malformed) {
+    const cap = openLiveQuestion({
       sessionStatus: { getSnapshot: () => new Map([['s1', { pendingInteraction: carrier }]]), subscribe: () => () => {} },
     }, 's1')
-    assert.equal(face.getSnapshot(), undefined)
+    assert.equal(cap.status, 'invalid', `载体形状错必须 invalid：${JSON.stringify(Object.keys(carrier))}`)
+    assert.ok('observed' in cap)
   }
+  for (const carrier of [null, undefined, liveQuestionFixture({ kind: 'plan-review' })]) {
+    const cap = openLiveQuestion({
+      sessionStatus: { getSnapshot: () => new Map([['s1', { pendingInteraction: carrier }]]), subscribe: () => () => {} },
+    }, 's1')
+    assert.equal(cap.status, 'ready')
+    assert.equal(cap.face.getSnapshot(), undefined)
+  }
+})
+
+test('openPendingApproval：已知审批域形状错 → invalid（不再吞成没卡）', () => {
+  const cap = openPendingApproval({
+    sessionStatus: {
+      getSnapshot: () => new Map([['s1', { pendingInteraction: { kind: 'approval', key: 1, toolName: 'bash' } }]]),
+      subscribe: () => () => {},
+    },
+  }, 's1')
+  assert.equal(cap.status, 'invalid')
+  assert.ok('observed' in cap)
+})
+
+test('openPendingApproval：首拍 ready 后 Map 漂移 → 运行时降级 + 诊断（不静默）', () => {
+  let current = new Map([['s1', {
+    pendingInteraction: { kind: 'approval', key: 'a1', toolName: 'bash', answer: async () => {} },
+  }]])
+  const issues = []
+  const cap = openPendingApproval({
+    sessionStatus: { getSnapshot: () => current, subscribe: () => () => {} },
+  }, 's1', { onRuntimeIssue: (reason, observed) => issues.push({ reason, observed }) })
+  assert.equal(cap.status, 'ready')
+  assert.equal(capabilityDegraded(cap), false)
+  current = { s1: {} }
+  assert.equal(cap.face.getSnapshot(), undefined)
+  assert.equal(capabilityDegraded(cap), true)
+  assert.equal(issues.length, 1)
+  assert.match(issues[0].reason, /not Map-like/)
 })
 
 test('parseRecommendedLabel / recommendedOptions：推荐尾缀拆展示、作答值仍是原标签', () => {
@@ -695,32 +798,121 @@ test('questionPanelWiring：作答与关闭钮解耦 —— cancel 型照样能�
   })
 })
 
-test('openSessionView：题卡活体面只在给了 uiSession 时接线', () => {
+test('openSessionView：审批/题卡活体面恒 ready，此刻无卡 = undefined', () => {
   const host = fakeHost()
-  assert.equal(openSessionView(host.sessions, host.uiConversation, 's1').pendingQuestion, null)
-  const carrier = liveQuestionFixture()
-  const withSession = openSessionView(host.sessions, host.uiConversation, 's1', undefined, {
-    sessionStatus: {
-      getSnapshot: () => new Map([['s1', { pendingInteraction: carrier }]]),
-      subscribe: () => () => {},
-    },
+  const view = openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
+  assert.equal(view.pendingApproval.status, 'ready')
+  assert.equal(view.pendingApproval.face.getSnapshot(), undefined)
+  assert.equal(view.pendingQuestion.status, 'ready')
+  assert.equal(view.pendingQuestion.face.getSnapshot(), undefined)
+})
+
+test('openSessionView：审批活体真能接出来（本次报障那条链）', () => {
+  const host = fakeHost()
+  const approval = { kind: 'approval', key: 'approval:1', toolName: 'bash', callId: 'c1', answerable: true, answer: async () => {} }
+  const withApproval = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1',
+    uiSession: { sessionStatus: { getSnapshot: () => new Map([['s1', { pendingInteraction: approval }]]), subscribe: () => () => {} } },
   })
-  assert.equal(withSession.pendingQuestion.getSnapshot(), carrier)
+  assert.equal(withApproval.pendingApproval.status, 'ready')
+  assert.equal(withApproval.pendingApproval.face.getSnapshot(), approval)
+  assert.equal(withApproval.pendingQuestion.status, 'ready')
+  assert.equal(withApproval.pendingQuestion.face.getSnapshot(), undefined, '审批域不被当题卡')
+})
+
+test('openSessionView：快照形状漂移 → invalid 诊断（不吞成没卡）', () => {
+  const host = fakeHost()
+  const view = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1',
+    uiSession: { sessionStatus: { getSnapshot: () => ({ s1: {} }), subscribe: () => () => {} } },
+  })
+  assert.equal(view.pendingApproval.status, 'invalid')
+  assert.equal(view.pendingQuestion.status, 'invalid')
+  const invalidScopes = view.diagnostics.filter(d => d.scope === 'approval' || d.scope === 'liveQuestion')
+  assert.equal(invalidScopes.length, 2)
+  assert.ok(invalidScopes.every(d => d.code === 'capability-invalid'))
+})
+
+test('openSessionView：题卡活体面拿到官方载体', () => {
+  const host = fakeHost()
+  const carrier = liveQuestionFixture()
+  const withSession = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1',
+    uiSession: { sessionStatus: { getSnapshot: () => new Map([['s1', { pendingInteraction: carrier }]]), subscribe: () => () => {} } },
+  })
+  assert.equal(withSession.pendingQuestion.face.getSnapshot(), carrier)
 })
 
 test('openSessionView：revealPendingQuestion 只在给了 userQuestionPanels 时接线', () => {
   const host = fakeHost()
   const calls = []
-  const view = openSessionView(host.sessions, host.uiConversation, 's1', undefined, undefined, {
-    reveal: (sessionId, callId) => { calls.push([sessionId, callId]); return true },
+  const view = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession,
+    questionPanels: { reveal: (sessionId, callId) => { calls.push([sessionId, callId]); return true } },
   })
   assert.equal(view.revealPendingQuestion('c1'), true)
   assert.deepEqual(calls, [['s1', 'c1']], '按本会话 id + callId 调官方 reveal')
   // 官方抛错 ⇒ false，不把异常带进预览
-  const broken = openSessionView(host.sessions, host.uiConversation, 's1', undefined, undefined, {
-    reveal: () => { throw new Error('boom') },
+  const broken = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession,
+    questionPanels: { reveal: () => { throw new Error('boom') } },
   })
   assert.equal(broken.revealPendingQuestion('c1'), false)
-  // 不给服务 ⇒ null（题卡只读，但预览照常）
-  assert.equal(openSessionView(host.sessions, host.uiConversation, 's1').revealPendingQuestion, null)
+  assert.ok(broken.diagnostics.some(d => d.scope === 'revealQuestion' && d.code === 'runtime-invalid'))
+  // 给了对象但 reveal 形状错 ⇒ 不接假能力，写 invalid 诊断
+  const malformed = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession,
+    questionPanels: {},
+  })
+  assert.equal(malformed.revealPendingQuestion, null)
+  assert.ok(malformed.diagnostics.some(d => d.scope === 'revealQuestion' && d.code === 'capability-invalid'))
+  // 不给服务 ⇒ null（题卡只读，但预览照常），且有 info 诊断
+  const noPanels = openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
+  assert.equal(noPanels.revealPendingQuestion, null)
+  assert.ok(noPanels.diagnostics.some(d => d.scope === 'revealQuestion' && d.code === 'capability-absent'))
+})
+
+test('openSessionView：hasMore=true 但快照面缺 loadOlder → 诊断，按钮能力位为 false', () => {
+  const host = fakeHost({ noLoadOlder: true })
+  const view = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession,
+  })
+  assert.equal(view.canLoadOlder, false)
+  assert.ok(view.diagnostics.some(d => d.scope === 'loadOlder' && d.code === 'capability-absent'))
+  const withFn = fakeHost()
+  assert.equal(openSessionView({
+    sessions: withFn.sessions, uiConversation: withFn.uiConversation, sessionId: 's1', uiSession: withFn.uiSession,
+  }).canLoadOlder, true)
+})
+
+test('openSessionView：审批与活体题卡共享一个 sessionStatus 底层订阅', () => {
+  const host = fakeHost()
+  let subscribeCalls = 0
+  let active = 0
+  const uiSession = { sessionStatus: {
+    getSnapshot: () => new Map(),
+    subscribe: (fn) => { subscribeCalls += 1; active += 1; return () => { active -= 1; void fn } },
+  } }
+  const view = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession,
+  })
+  assert.equal(view.pendingApproval.status, 'ready')
+  assert.equal(view.pendingQuestion.status, 'ready')
+  const offApproval = view.pendingApproval.face.subscribe(() => {})
+  const offQuestion = view.pendingQuestion.face.subscribe(() => {})
+  assert.equal(subscribeCalls, 1, '同一个 observable 只挂一个底层 listener')
+  assert.equal(active, 1)
+  offApproval()
+  assert.equal(active, 1, '还有一个消费者时不能退订')
+  offQuestion()
+  assert.equal(active, 0, '最后一个消费者退订后释放底层 listener')
+})
+
+test('openSessionView：两处失败路径都释放 retain 引用（scope 不泄漏）', () => {
+  const uiSession = { sessionStatus: { getSnapshot: () => new Map(), subscribe: () => () => {} } }
+  for (const options of [{ uiThrows: true }, { targetThrows: true }]) {
+    const host = fakeHost(options)
+    assert.equal(openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession }), null)
+    assert.equal(host.isReleased(), true, `${JSON.stringify(options)} 失败时必须 release`)
+  }
 })

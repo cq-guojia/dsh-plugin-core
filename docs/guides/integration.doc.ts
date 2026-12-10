@@ -59,7 +59,7 @@ const folder = await pickWorkspaceFile({ anchor: btn, filter: { dirs: true } }) 
 const useSession = `import { openSessionView, SessionViewModal } from 'dsh-plugin-core/adv/session'
 
 // sessions / uiConversation 同样从 ctx 取出（懒得取就用官方 client 服务）
-const view = openSessionView(sessions, uiConversation, sessionId, 'dsh-task-reminder')
+const view = openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource: 'dsh-task-reminder' })
 if (view !== null) {
   h(SessionViewModal, {
     sessionId, view,

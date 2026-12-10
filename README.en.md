@@ -181,7 +181,7 @@ Zero React, zero DOM, zero dependency on `design`.
 
 ### session — read-only session preview
 
-- `openSessionView(sessions, uiConversation, sessionId, mountId)` builds the data chain and returns a `view`, or `null` when the session cannot be resolved; hand it to `SessionViewModal` and call `view.dispose()` on close.
+- `openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource?, questionPanels? })` builds the data chain and returns a `view`, or `null` when the session cannot be resolved; `uiSession` is a required, always-present host service and the source of approval/question carriers; hand the view to `SessionViewModal` and call `view.dispose()` on close.
 - Renders a dialog that mirrors the official conversation page: user and assistant turns, tool cards, reasoning blocks, changed files, permissions.
 - Archive state is live, not a prop: core subscribes to the official workspace snapshot, so the archived badge and the "Continue" button follow changes while the dialog stays open. Archived sessions stay readable.
 - "Continue" never disappears: an active session jumps to the official conversation, an archived one forks a child session first — with a confirmation dialog you can veto.

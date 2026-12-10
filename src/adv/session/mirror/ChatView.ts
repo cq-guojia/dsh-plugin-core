@@ -142,6 +142,8 @@ export function ChatOlderButton(props: {
   historyLoadStatus?: 'idle' | 'loading' | 'error' | 'pendingConsumption'
   historyInputHeld?: boolean
   historyProcessing?: boolean
+  /** 2026-12-10：hasMore=true 但宿主没有 loadOlder 能力时禁用，避免点下去空转。 */
+  disabled?: boolean
   onClick: () => void
 }): ReturnType<typeof h> {
   // 官方 ChatView.tsx:263-267：current 五态的判定顺序逐字照搬。
@@ -155,7 +157,7 @@ export function ChatOlderButton(props: {
     'data-chat-history': props.historyLoadStatus,
     // shortcut: 官方 :254 另有 ref={scroll.historyEdgeRef} 滚动锚点，只读预览无 scroll controller。
   },
-    h('button', { type: 'button', disabled: !props.hasMore, onClick: props.onClick },
+    h('button', { type: 'button', disabled: !props.hasMore || props.disabled === true, onClick: props.onClick },
       CHAT_HISTORY_STATES.map(state => h('span', {
         key: state,
         'aria-hidden': state !== current,

@@ -12,7 +12,18 @@
 //    ⇒ 待答题卡的**活体**就在 `uiSession.sessionStatus.get(id).pendingInteraction` 上（kind = 'question'），
 //      这是唯一能作答的公开面：`answer({ answers })` 内部按 `waterfall`（open，实时阻塞）或 `rpc`（continued，补答）走。
 //  · 投影仍保留为兜底：宿主没装该外壳包 / 载体已被移除时，至少按投影把题与选项画出来（只读）。
-import type { ChatNodeFace, ProjectionStoreFace, SnapshotFace } from './faces.js'
+import type {
+  Capability,
+  ChatNodeFace,
+  ProjectionStoreFace,
+  RuntimeIssueReporter,
+} from './faces.js'
+import {
+  capabilityAbsent,
+  capabilityInvalid,
+  capabilityReady,
+  createRuntimeDegradation,
+} from './faces.js'
 import type { UiSessionFace } from './pending-approval.js'
 
 /** 官方 questionSchema 里的一个选项。 */
@@ -127,14 +138,40 @@ function questionsOf(argsRaw: string): PendingQuestionItem[] | null {
 
 /**
  * 订阅该会话当前待答的一组问题（官方一次只展示一组：`ahead of any other pending question`）。
- * 能力缺席（宿主没注册该投影）返回 null ⇒ 不画题卡。
+ * 返回 Capability：投影缺席 = absent；形状漂移（active 不是数组）= invalid（带实测键名），
+ * 不再用模块级 one-shot 标志——那个标志全局共享，第二个会话的形状错误会被静默吞掉。
  * @param projections - `session.projections`（与 inbox 同一入口）。
  */
+/** 首拍之外的运行期选项：诊断上报口与可共享的投影订阅面。 */
+export interface OpenQuestionOptions {
+  readonly onRuntimeIssue?: RuntimeIssueReporter
+  readonly subscribe?: (listener: () => void) => () => void
+}
+
+function errText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 export function openPendingQuestions(
   projections: ProjectionStoreFace | undefined,
-): SnapshotFace<PendingQuestionSet | null> | null {
+  options: OpenQuestionOptions = {},
+): Capability<PendingQuestionSet | null> {
   const face = projections?.faceOf?.('userQuestions')
-  if (face === undefined || face === null || typeof face.getSnapshot !== 'function' || typeof face.subscribe !== 'function') return null
+  if (face === undefined || face === null || typeof face.getSnapshot !== 'function' || typeof face.subscribe !== 'function') {
+    return capabilityAbsent('session.projections has no userQuestions surface')
+  }
+  // 首拍无条件验形状：primitive（字符串 / 数字）同样是契约漂移，不能跳过成正常空态。
+  let first: unknown
+  try {
+    first = face.getSnapshot()
+  } catch (err) {
+    return capabilityInvalid('userQuestions getSnapshot() threw', { error: errText(err) })
+  }
+  const firstParsed = parseActive(first)
+  if (firstParsed.kind === 'invalid') {
+    return capabilityInvalid('userQuestions snapshot shape is invalid', firstParsed.observed)
+  }
+  const degradation = createRuntimeDegradation(options.onRuntimeIssue)
   // 投影每次 publish 都换引用；缓存映射结果，React 的 getSnapshot 才稳定。
   let raw: unknown
   let mapped: PendingQuestionSet | null = null
@@ -143,24 +180,30 @@ export function openPendingQuestions(
     let next: unknown
     try {
       next = face.getSnapshot()
-    } catch {
-      return null
+    } catch (err) {
+      degradation.mark('userQuestions getSnapshot() threw after ready', { error: errText(err) })
+      return mapped
     }
     if (primed && next === raw) return mapped
     primed = true
     raw = next
-    mapped = firstActive(next)
+    const parsed = parseActive(next)
+    if (parsed.kind === 'invalid') {
+      degradation.mark('userQuestions snapshot shape drifted after ready', parsed.observed)
+      mapped = null
+      return mapped
+    }
+    mapped = parsed.value
     return mapped
   }
-  return { getSnapshot: read, subscribe: (onChange) => face.subscribe(onChange) }
+  const subscribe = options.subscribe ?? ((onChange: () => void) => face.subscribe(onChange))
+  return capabilityReady<PendingQuestionSet | null>({ getSnapshot: read, subscribe }, degradation)
 }
 
 /** 形状校验后取第一条 active（官方的 active 行必须 questions 非空、callId 非空）。 */
-/** 形状不符只提示一次（避免每次 publish 刷屏）。 */
-let shapeWarned = false
-
-function firstActive(view: unknown): PendingQuestionSet | null {
-  if (typeof view !== 'object' || view === null) return null
+function parseActive(view: unknown): { kind: 'value'; value: PendingQuestionSet | null } | { kind: 'invalid'; observed: Readonly<Record<string, unknown>> } {
+  if (view === undefined || view === null) return { kind: 'value', value: null }
+  if (typeof view !== 'object') return { kind: 'invalid', observed: { type: typeof view } }
   const record = view as Record<string, unknown>
   // 投影的 wire 视图是 `{ active, settled }`（dsh-user-questions lib/index.js:288-291 `wire.view = state => state.questions`）；
   // 若拿到的是未 map 的 state（`{ inheritedEventCount, timed, questions:{ active, settled } }`）也认。
@@ -169,18 +212,28 @@ function firstActive(view: unknown): PendingQuestionSet | null {
     : typeof record.questions === 'object' && record.questions !== null
       ? (record.questions as { active?: unknown }).active
       : undefined
-  if (!Array.isArray(active)) {
-    if (!shapeWarned) {
-      shapeWarned = true
-      console.info(`[dsh-plugin-core:session] userQuestions 快照形状未识别，键=[${Object.keys(record).join(',')}]`)
+  if (Array.isArray(active)) {
+    for (const row of active) {
+      const parsed = questionSet(row)
+      if (parsed !== null) return { kind: 'value', value: parsed }
+      // 有 callId 说明这是官方 active 行；缺字段 / 形状错是契约漂移，不能静默跳过当没题。
+      if (typeof row === 'object' && row !== null && typeof (row as { callId?: unknown }).callId === 'string') {
+        const record = row as Record<string, unknown>
+        return {
+          kind: 'invalid',
+          observed: { type: 'object', keys: Object.keys(record).slice(0, 12), state: typeof record.state, questions: typeof record.questions },
+        }
+      }
     }
-    return null
+    return { kind: 'value', value: null }
   }
-  for (const row of active) {
-    const parsed = questionSet(row)
-    if (parsed !== null) return parsed
-  }
-  return null
+  // 官方自己用 `projected?.active ?? []`（ui-user-questions src/client/index.ts:317）⇒
+  // undefined / 空对象 / 只有 settled = 「此刻没题」，不是契约漂移。只有**出现了已知字段但形状不对**
+  // （active 存在却不是数组、questions 存在却不是对象）才是 invalid；否则会把正常空态误报成降级。
+  // settled 不算：官方 wire 视图 { active, settled } 里只有 settled 没 active = 没待答题，正常空态。
+  const known = ['active', 'questions'].filter(k => k in record)
+  if (known.length === 0) return { kind: 'value', value: null }
+  return { kind: 'invalid', observed: { type: typeof view, keys: Object.keys(record).slice(0, 12), known } }
 }
 
 /** 一条作答（官方 `AskUserQuestionAnswerItem`）：选中项标签 + 可选自定义文本。 */
@@ -263,46 +316,130 @@ export interface QuestionPanelWiring {
  */
 export function questionPanelWiring(live: PendingQuestionFace | undefined): QuestionPanelWiring {
   if (live === undefined) return {}
+  // 原型方法（内部读 this）一律包一层经对象调用 —— answer/dismiss/snapshot/subscribe 全同，
+  // 不只 dismiss。2026-12-10 契约重做：原先 subscribe/snapshot 直接传引用，官方载体是 class
+  // 实例时丢 this；subscribe 返回值还可能是非函数，包一层统一兜成 noop，避免卸载时崩。
   return {
     answer: async (answers) => { await live.answer({ answers }) },
-    subscribeCard: live.subscribe,
-    readCard: live.snapshot,
+    ...(typeof live.subscribe !== 'function' ? {} : {
+      subscribeCard: (listener: () => void): (() => void) => {
+        // live.subscribe 已验是函数，这里再取值一次防止载体中途换实现。
+        const subscribe = live.subscribe
+        if (typeof subscribe !== 'function') return () => {}
+        const dispose = subscribe.call(live, listener)
+        return typeof dispose === 'function' ? dispose : () => {}
+      },
+    }),
+    readCard: (): PendingQuestionCardState => live.snapshot(),
     dismissal: live.dismissal,
-    // `dismiss()` 是原型方法（内部读 this.dismissal），必须经对象调用，不能直接传引用。
     ...(live.dismiss === undefined ? {} : { dismiss: (): Promise<void> | undefined => live.dismiss?.() }),
   }
 }
 
 /**
  * 订阅某个会话此刻的题卡活体（`uiSession.sessionStatus.pendingInteraction`，kind = 'question'）。
- * 能力缺席（没有 uiSession / 宿主没装题面板外壳包）返回 null ⇒ 题卡退回只读投影渲染。
- * @param uiSession - 宿主 client 服务 `uiSession`。
+ * 返回 Capability 三态：ready（此刻无题 = undefined）/ absent（服务没接线）/ invalid（快照不是 Map）。
+ * 与 openPendingApproval 同口径，不再把三种情况压成一个 null。
+ * @param uiSession - 宿主 client 服务 `uiSession`（必填）。
  * @param sessionId - 预览中的会话 id。
  */
+/** 首拍之外的运行期选项：诊断上报口与可共享的 sessionStatus 订阅面。 */
+export interface OpenLiveQuestionOptions {
+  readonly onRuntimeIssue?: RuntimeIssueReporter
+  readonly subscribe?: (listener: () => void) => () => void
+}
+
+type LiveResult<T> =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'invalid'; readonly observed: Readonly<Record<string, unknown>> }
+  | { readonly kind: 'value'; readonly value: T }
+
 export function openLiveQuestion(
-  uiSession: UiSessionFace | undefined,
+  uiSession: UiSessionFace,
   sessionId: string,
-): SnapshotFace<PendingQuestionFace | undefined> | null {
+  options: OpenLiveQuestionOptions = {},
+): Capability<PendingQuestionFace | undefined> {
   const status = uiSession?.sessionStatus
-  if (status === undefined || typeof status.getSnapshot !== 'function' || typeof status.subscribe !== 'function') return null
+  if (status === undefined || typeof status.getSnapshot !== 'function' || typeof status.subscribe !== 'function') {
+    return capabilityAbsent('uiSession.sessionStatus has no getSnapshot/subscribe surface')
+  }
+  let initial: unknown
+  try {
+    initial = status.getSnapshot()
+  } catch (err) {
+    return capabilityInvalid('uiSession.sessionStatus.getSnapshot() threw', { error: errText(err) })
+  }
+  if (typeof (initial as { get?: unknown } | null)?.get !== 'function') {
+    return capabilityInvalid('uiSession.sessionStatus.getSnapshot() is not Map-like (no .get)', {
+      type: initial === null ? 'null' : typeof initial,
+    })
+  }
+  const initialInteraction = interactionOfLive(initial, sessionId)
+  if (initialInteraction.ok === false) {
+    return capabilityInvalid('uiSession.sessionStatus.get(sessionId) threw', { error: errText(initialInteraction.error) })
+  }
+  const initialFace = questionFace(initialInteraction.value)
+  if (initialFace.kind === 'invalid') {
+    return capabilityInvalid('uiSession.sessionStatus pendingInteraction[question] shape is invalid', initialFace.observed)
+  }
+  const degradation = createRuntimeDegradation(options.onRuntimeIssue)
   const read = (): PendingQuestionFace | undefined => {
+    let snap: unknown
     try {
-      return questionFace(status.getSnapshot().get(sessionId)?.pendingInteraction)
-    } catch {
+      snap = status.getSnapshot()
+    } catch (err) {
+      degradation.mark('uiSession.sessionStatus.getSnapshot() threw after ready', { error: errText(err) })
       return undefined
     }
+    if (typeof (snap as { get?: unknown } | null)?.get !== 'function') {
+      degradation.mark('uiSession.sessionStatus.getSnapshot() is not Map-like after ready', {
+        type: snap === null ? 'null' : typeof snap,
+      })
+      return undefined
+    }
+    const interaction = interactionOfLive(snap, sessionId)
+    if (interaction.ok === false) {
+      degradation.mark('uiSession.sessionStatus.get(sessionId) threw after ready', { error: errText(interaction.error) })
+      return undefined
+    }
+    const result = questionFace(interaction.value)
+    if (result.kind === 'invalid') {
+      degradation.mark('uiSession.sessionStatus pendingInteraction[question] shape drifted after ready', result.observed)
+      return undefined
+    }
+    return result.kind === 'value' ? result.value : undefined
   }
-  return { getSnapshot: read, subscribe: (onChange) => status.subscribe(onChange) }
+  const subscribe = options.subscribe ?? ((onChange: () => void) => status.subscribe(onChange))
+  return capabilityReady({ getSnapshot: read, subscribe }, degradation)
+}
+
+function interactionOfLive(snap: unknown, sessionId: string): { ok: true; value: unknown } | { ok: false; error: unknown } {
+  try {
+    const map = snap as ReadonlyMap<string, { readonly pendingInteraction?: unknown }>
+    return { ok: true, value: map.get(sessionId)?.pendingInteraction }
+  } catch (err) {
+    return { ok: false, error: err }
+  }
 }
 
 /** 只认题卡域（`kind === 'question'`）且真能作答的载体；计划审阅走自己的呈现，这里不当题卡。 */
-function questionFace(value: unknown): PendingQuestionFace | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
+function questionFace(value: unknown): LiveResult<PendingQuestionFace> {
+  if (value === undefined || value === null) return { kind: 'none' }
+  if (typeof value !== 'object') return { kind: 'invalid', observed: { type: typeof value } }
   const record = value as Record<string, unknown>
-  if (record.kind !== 'question') return undefined
-  if (typeof record.key !== 'string' || !Array.isArray(record.questions) || record.questions.length === 0) return undefined
-  if (typeof record.answer !== 'function' || typeof record.snapshot !== 'function') return undefined
-  return value as PendingQuestionFace
+  if (record.kind !== 'question') return { kind: 'none' }
+  const issues: Record<string, unknown> = {}
+  if (typeof record.key !== 'string') issues.key = typeof record.key
+  if (!Array.isArray(record.questions)) issues.questions = typeof record.questions
+  else if (record.questions.length === 0) issues.questions = 'empty-array'
+  if (typeof record.answer !== 'function') issues.answer = typeof record.answer
+  if (typeof record.snapshot !== 'function') issues.snapshot = typeof record.snapshot
+  // subscribe 是可选面，但一旦给了就必须是函数：QuestionPanel 会调它，非函数会在 useEffect 里抛。
+  if (record.subscribe !== undefined && typeof record.subscribe !== 'function') issues.subscribe = typeof record.subscribe
+  if (Object.keys(issues).length > 0) {
+    return { kind: 'invalid', observed: { type: 'object', keys: Object.keys(record).slice(0, 12), issues } }
+  }
+  return { kind: 'value', value: value as PendingQuestionFace }
 }
 
 function questionSet(row: unknown): PendingQuestionSet | null {

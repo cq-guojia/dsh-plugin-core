@@ -22,6 +22,9 @@
 /* 官方样式未命中时的可见探针（挂在头部副标题行，不占正文）。 */
 .dshpc-sv-probe{font-size:var(--dshpc-font-xs);color:var(--dshpc-warning)}
 
+/* 待办能力 absent/invalid 的降级标记（底栏栈内，不伪造卡）。 */
+.dshpc-sv-foot-degraded{display:flex;flex-wrap:wrap;gap:var(--dshpc-space-2);padding:var(--dshpc-space-1) 0}
+
 /* 头部归档标识（官方归档图标 + 「已归档」）。 */
 .dshpc-sv-archived{display:inline-flex;align-items:center;gap:4px;font-size:var(--dshpc-font-xs);font-weight:400;color:var(--dshpc-fg-3)}
 

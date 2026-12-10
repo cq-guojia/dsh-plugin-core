@@ -463,14 +463,14 @@
 处置（本仓）：`src/adv/session/pending-approval.ts` 读 `uiSession.sessionStatus`（**不** `$on` 抢瀑布，答走
 `pendingInteraction.answer()`）；`src/adv/session/pending-questions.ts` 的 `openLiveQuestion` 取同一入口上的
 `kind='question'` 载体（**能读也能答**，走载体自己的 `answer()`），投影 / chat 快照两条只作兜底；
-`open-session-view.ts` 的第六参收 `userQuestionPanels`，绑成 `SessionViewTarget.revealPendingQuestion`：
+`open-session-view.ts` 的对象入参收 `questionPanels`，绑成 `SessionViewTarget.revealPendingQuestion`：
 弹窗 detect 到「有题但没有载体」时先调一次 `reveal`（官方收起后的回去路），成功 ⇒ 载体推回来、面板即可作答，
 失败 ⇒ 如实退回只读并只报一次因；
 `mirror/ApprovalPanel.ts` 与 `mirror/QuestionPanel.ts` 各自按官方 DOM/类名 1:1 画卡，作答气泡走
 `mirror/QuestionReply.ts`（`QuestionReplyView` 的 1:1 复刻），两个 kind 已登记进
 `mirror/ChatNodeSeat.ts` 的 `TURN_PROCESS_INDEPENDENT_KINDS`（漏了就会被折进过程组、默认收起 = 整条看不见）；
 `SessionViewModal` 在底栏栈里画这两张卡（官方位置 = 输入框接管 / 面板），有卡时关掉底栏分隔线（官方那里没有线）。
-`openSessionView` 第五参给 `uiSession`、第六参给 `userQuestionPanels`，不传 ⇒ 两张卡都没有（预览保持纯只读）。
+`openSessionView` 对象入参里 `uiSession` 必填（宿主恒在服务）、`questionPanels` 可选；三张待办能力用 `Capability` 三态（ready/absent/invalid）表达，absent/invalid 进 `view.diagnostics`，不再静默不画卡。
 
 ## 19. 宿主 0.2.2-rc.3：定位 hook 删除与 CSS anchor 替代（2026-11-14 解包核实）
 

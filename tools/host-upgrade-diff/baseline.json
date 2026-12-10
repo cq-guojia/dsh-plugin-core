@@ -2092,5 +2092,20 @@
     "ToolRow.fileTargetLink": "aligned",
     "ToolRow.inspectButton": "notApplicable",
     "TurnTriggerNodeView.continuation": "aligned"
+  },
+  "hostServices": {
+    "version": "0.2.2-rc.3 / rc.5 (same)",
+    "tokens": [
+      "uiSession",
+      "sessionStatus",
+      "pendingInteraction",
+      "userQuestionPanels",
+      "reveal"
+    ],
+    "evidence": [
+      "dsh-client-ui-session/src/client/index.ts:282,317,299-305,545-558,690-705",
+      "dsh-client-ui-approval/src/client/index.ts:27,90-92",
+      "dsh-client-ui-user-questions/src/client/index.ts:56,371-374,376-382"
+    ]
   }
 }

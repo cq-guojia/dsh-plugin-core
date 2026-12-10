@@ -266,5 +266,64 @@ export interface InboxProjectionFace {
 export interface ProjectionStoreFace {
     faceOf(key: string): SnapshotFace<unknown>;
 }
+/** 能力就绪：拿到可用的快照订阅面。face 内部 getSnapshot() 仍可能返回 undefined（此刻没卡）。 */
+export interface CapabilityReady<T> {
+    readonly status: 'ready';
+    readonly face: SnapshotFace<T>;
+    /**
+     * 首拍通过之后又在运行时看到契约漂移。UI 的 `getSnapshot` 必须继续返回稳定值，
+     * 所以状态不翻成 `invalid`（那会破坏联合类型收窄），而是用这两个钩子让 UI 降级 + 上报。
+     */
+    readonly isDegraded?: () => boolean;
+    readonly onDegradedChange?: (listener: () => void) => () => void;
+}
+/** 能力缺席：服务/投影根本没接线（如没给 userQuestionPanels、宿主没注册投影）。 */
+export interface CapabilityAbsent {
+    readonly status: 'absent';
+    readonly reason: string;
+}
+/** 能力失效：对象在、形状不符（宿主升级改了契约），带实测键名便于诊断，不猜。 */
+export interface CapabilityInvalid {
+    readonly status: 'invalid';
+    readonly reason: string;
+    readonly observed: Readonly<Record<string, unknown>>;
+}
+export type Capability<T> = CapabilityReady<T> | CapabilityAbsent | CapabilityInvalid;
+/** 构造 ready 能力；face 是运行时已验证的快照订阅面，degradation 可选（首拍后的漂移）。 */
+export declare function capabilityReady<T>(face: SnapshotFace<T>, degradation?: RuntimeDegradation): Capability<T>;
+/** 构造 absent 能力：能力未接线，reason 说清缺什么。 */
+export declare function capabilityAbsent<T>(reason: string): Capability<T>;
+/**
+ * 构造 invalid 能力：宿主给了对象但形状不符（契约漂移）。
+ * observed 只放**实测**键名/类型，不放猜测值。
+ */
+export declare function capabilityInvalid<T>(reason: string, observed: Readonly<Record<string, unknown>>): Capability<T>;
+/** 运行时形状漂移的报告口：只带实测 reason / 形状，不猜、不写界面文案。 */
+export type RuntimeIssueReporter = (reason: string, observed: Readonly<Record<string, unknown>>) => void;
+/** ready 能力首拍之后的降级状态；通知走微任务，避免在 React 的 getSnapshot 里同步触发更新。 */
+export interface RuntimeDegradation {
+    readonly isDegraded: () => boolean;
+    readonly onDegradedChange: (listener: () => void) => () => void;
+    readonly mark: (reason: string, observed: Readonly<Record<string, unknown>>) => void;
+}
+/** 创建一份运行时降级状态：同一 reason 只上报一次，重复订阅不会重复通知。 */
+export declare function createRuntimeDegradation(onIssue?: RuntimeIssueReporter): RuntimeDegradation;
+/** 能力 ready 之后是否又发生了运行时契约漂移。 */
+export declare function capabilityDegraded<T>(cap: Capability<T>): boolean;
+/**
+ * 订阅能力变化：把宿主 observable 与运行时降级接到同一个 onChange。
+ * 非 ready 能力没有可订阅面，返回 noop。
+ */
+export declare function capabilitySubscribe<T>(cap: Capability<T>, onChange: () => void): () => void;
+/** 一条结构化诊断（替代临时 console.log，可被调用方收集/上报）。 */
+export interface SessionDiagnostic {
+    readonly scope: 'uiSession' | 'approval' | 'liveQuestion' | 'questionProjection' | 'revealQuestion' | 'loadOlder';
+    readonly level: 'warn' | 'info';
+    readonly code: string;
+    readonly sessionId: string;
+    readonly detail?: Readonly<Record<string, unknown>>;
+}
+/** 从 Capability 取快照面；非 ready 返回 undefined（UI 据此降级，不伪造卡）。 */
+export declare function capabilityFace<T>(cap: Capability<T>): SnapshotFace<T> | undefined;
 export {};
 //# sourceMappingURL=faces.d.ts.map

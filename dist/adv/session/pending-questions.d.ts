@@ -1,4 +1,4 @@
-import type { ChatNodeFace, ProjectionStoreFace, SnapshotFace } from './faces.js';
+import type { Capability, ChatNodeFace, ProjectionStoreFace, RuntimeIssueReporter } from './faces.js';
 import type { UiSessionFace } from './pending-approval.js';
 /** 官方 questionSchema 里的一个选项。 */
 export interface PendingQuestionOption {
@@ -45,10 +45,16 @@ export interface UserQuestionPanelsFace {
 export declare function pendingQuestionsFromNodes(order: readonly string[], read: (key: string) => ChatNodeFace | undefined): PendingQuestionSet | null;
 /**
  * 订阅该会话当前待答的一组问题（官方一次只展示一组：`ahead of any other pending question`）。
- * 能力缺席（宿主没注册该投影）返回 null ⇒ 不画题卡。
+ * 返回 Capability：投影缺席 = absent；形状漂移（active 不是数组）= invalid（带实测键名），
+ * 不再用模块级 one-shot 标志——那个标志全局共享，第二个会话的形状错误会被静默吞掉。
  * @param projections - `session.projections`（与 inbox 同一入口）。
  */
-export declare function openPendingQuestions(projections: ProjectionStoreFace | undefined): SnapshotFace<PendingQuestionSet | null> | null;
+/** 首拍之外的运行期选项：诊断上报口与可共享的投影订阅面。 */
+export interface OpenQuestionOptions {
+    readonly onRuntimeIssue?: RuntimeIssueReporter;
+    readonly subscribe?: (listener: () => void) => () => void;
+}
+export declare function openPendingQuestions(projections: ProjectionStoreFace | undefined, options?: OpenQuestionOptions): Capability<PendingQuestionSet | null>;
 /** 一条作答（官方 `AskUserQuestionAnswerItem`）：选中项标签 + 可选自定义文本。 */
 export interface PendingQuestionAnswerItem {
     readonly id: string;
@@ -123,9 +129,15 @@ export interface QuestionPanelWiring {
 export declare function questionPanelWiring(live: PendingQuestionFace | undefined): QuestionPanelWiring;
 /**
  * 订阅某个会话此刻的题卡活体（`uiSession.sessionStatus.pendingInteraction`，kind = 'question'）。
- * 能力缺席（没有 uiSession / 宿主没装题面板外壳包）返回 null ⇒ 题卡退回只读投影渲染。
- * @param uiSession - 宿主 client 服务 `uiSession`。
+ * 返回 Capability 三态：ready（此刻无题 = undefined）/ absent（服务没接线）/ invalid（快照不是 Map）。
+ * 与 openPendingApproval 同口径，不再把三种情况压成一个 null。
+ * @param uiSession - 宿主 client 服务 `uiSession`（必填）。
  * @param sessionId - 预览中的会话 id。
  */
-export declare function openLiveQuestion(uiSession: UiSessionFace | undefined, sessionId: string): SnapshotFace<PendingQuestionFace | undefined> | null;
+/** 首拍之外的运行期选项：诊断上报口与可共享的 sessionStatus 订阅面。 */
+export interface OpenLiveQuestionOptions {
+    readonly onRuntimeIssue?: RuntimeIssueReporter;
+    readonly subscribe?: (listener: () => void) => () => void;
+}
+export declare function openLiveQuestion(uiSession: UiSessionFace, sessionId: string, options?: OpenLiveQuestionOptions): Capability<PendingQuestionFace | undefined>;
 //# sourceMappingURL=pending-questions.d.ts.map
