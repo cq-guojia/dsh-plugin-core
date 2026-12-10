@@ -1,7 +1,7 @@
 {
   "identity": {"uuid": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6"},
   "tasks": {
-    "20261210-0853-d3a3-会话预览审批卡接线契约重做": {"category": "缺陷修复", "created": "2026-12-10 08:53:58", "creator": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "creator_name": "GuoJia-Agent", "finished": null, "owner": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "owner_name": "GuoJia-Agent", "started": "2026-12-10 08:53:58", "status": "doing", "tags": ["会话预览", "审批卡", "契约", "宿主服务", "自检"], "title": "会话预览审批卡接线契约重做", "updated": "2026-12-10 09:11:14", "worklog": "worklog/202612/10-0853-d3a3-会话预览审批卡接线契约重做.md"}
+    "20261210-0853-d3a3-会话预览审批卡接线契约重做": {"category": "缺陷修复", "created": "2026-12-10 08:53:58", "creator": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "creator_name": "GuoJia-Agent", "finished": null, "owner": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "owner_name": "GuoJia-Agent", "started": "2026-12-10 08:53:58", "status": "doing", "tags": ["会话预览", "审批卡", "契约", "宿主服务", "自检"], "title": "会话预览审批卡接线契约重做", "updated": "2026-12-10 09:17:39", "worklog": "worklog/202612/10-0853-d3a3-会话预览审批卡接线契约重做.md"}
   },
   "version": "20261022000000"
 }
