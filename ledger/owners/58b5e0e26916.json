@@ -1,6 +1,7 @@
 {
   "identity": {"uuid": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6"},
   "tasks": {
+    "20261213-1432-6d9d-适配-harness-0-3-0-rc-1-会话预览": {"category": "适配", "created": "2026-12-13 14:32:43", "creator": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "creator_name": "GuoJia-Agent", "finished": null, "owner": "8d557c6d-7c93-43ac-8c73-5d623e82e1c6", "owner_name": "GuoJia-Agent", "started": "2026-12-13 14:33:06", "status": "doing", "tags": ["DSH", "会话预览", "宿主升级", "0.3.0"], "title": "适配 harness 0.3.0-RC.1 会话预览", "updated": "2026-12-13 14:33:06", "worklog": "worklog/202612/13-1432-6d9d-适配-harness-0-3-0-rc-1-会话预览.md"}
   },
   "version": "20261022000000"
 }
