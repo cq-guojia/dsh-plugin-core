@@ -34,7 +34,7 @@ export function SkillRowMirror(props) {
         : interrupted ? 'stopped' : isError ? 'error' : 'ok';
     // 官方 preparing 早返回：只有技能图标 + 标题，不显示技能名、不可展开。
     if (state === 'preparing') {
-        return h('div', { className: cls('card'), 'data-tool': 'skill', 'data-state': 'preparing' }, h('div', { className: cls('row') }, h('span', { className: cls('leading') }, h(IconSkillOutlineRegular, { size: 14 })), h('span', { className: cls('visuallyHidden') }, t('skillRowPreparing')), h(TextShimmer, { active: true, className: cls('title') }, t('skillRowTitle'))));
+        return h('div', { className: cls('card'), 'data-tool': 'skill', 'data-state': 'preparing' }, h('div', {}, h('span', {}, h(IconSkillOutlineRegular, { size: 14 })), h('span', { className: cls('visuallyHidden') }, t('skillRowPreparing')), h(TextShimmer, { active: true }, t('skillRowTitle'))));
     }
     const running = state === 'running';
     const errorSummary = state === 'error' && output !== '' ? firstLine(output) : null;
@@ -43,12 +43,12 @@ export function SkillRowMirror(props) {
     const open = expanded && expandable;
     const status = state === 'running' ? t('skillRowRunning')
         : state === 'error' ? t('skillRowFailed') : null;
+    // 0.3.0：折叠行 header 搬进 primitives DisclosureRow，SkillRow.module.css 已无
+    // chevron/iconIdle/chevronHover 语义（官方箭头由原语内部提供）。删恒取不到的空类名，视觉零变化。
     const leading = open
-        ? h(IconChevronDownOutlineRegular, { className: cls('chevron') })
+        ? h(IconChevronDownOutlineRegular, {})
         : expandable
-            ? h(Fragment, null, h('span', { className: cls('iconIdle') }, h(IconSkillOutlineRegular, { size: 14 })), h(IconChevronDownOutlineRegular, {
-                className: `${cls('chevron')} ${cls('chevronHover')}`,
-            }))
+            ? h(Fragment, null, h('span', {}, h(IconSkillOutlineRegular, { size: 14 })), h(IconChevronDownOutlineRegular, {}))
             : h(IconSkillOutlineRegular, { size: 14 });
     const summaryClassName = `${cls('summary')}${state === 'error' ? ` ${cls('errorSummary')}` : ''}${state === 'stopped' ? ` ${cls('stoppedSummary')}` : ''}`;
     const toggleFromKeyboard = (event) => {
@@ -58,16 +58,15 @@ export function SkillRowMirror(props) {
         setExpanded(value => !value);
     };
     return h('div', { className: cls('card'), 'data-tool': 'skill', 'data-state': state }, h('div', {
-        className: cls('row'),
         'data-expandable': expandable || undefined,
         role: expandable ? 'button' : undefined,
         tabIndex: expandable ? 0 : undefined,
         'aria-expanded': expandable ? open : undefined,
         onClick: expandable ? () => { setExpanded(value => !value); } : undefined,
         onKeyDown: expandable ? toggleFromKeyboard : undefined,
-    }, h('span', { className: cls('leading') }, leading), status !== null
+    }, h('span', {}, leading), status !== null
         ? h('span', { className: cls('visuallyHidden') }, status)
-        : null, h(TextShimmer, { active: running }, h('span', { className: cls('title') }, h(TextShimmer, null, t('skillRowTitle'))), h('span', {
+        : null, h(TextShimmer, { active: running }, h('span', {}, h(TextShimmer, null, t('skillRowTitle'))), h('span', {
         className: cls('separator'),
         'data-shimmer-decoration': true,
         'aria-hidden': true,

@@ -114,6 +114,13 @@ node tools/host-upgrade-diff/scripts/diff.mjs --self-check
 这是本仓会话预览 1:1 复刻的结构 / 类名真源；宿主运行时只加载 `lib/*.js`，官方 TSX 依赖宿主
 slot machinery，不能构建期编译进插件，故只作契约真源使用。
 
+**CSS 注入形态（gate ③ 判据）**：≤0.2.x 为包注入 `<style data-plugin-css>` + `css$N`/`tagId$N`
+声明；0.3.0 起改为模块 `meta().stylesheets`（`{"src/.../X.module.css":{text:context=>…}}`），由宿主
+renderer 消费并落 `<style data-plugin=<包名> data-path=<路径>>`，类名仍是 `<hash>_<语义名>`。
+`diff.mjs` 的解析器两形态都支持（`parseStylesheets` 走新形态）；本仓 `official-classes.ts` 的
+发现层同时扫 `style[data-plugin][data-path]`（新）与 `style[data-plugin-css]`（旧兼容）。
+若某次宿主升级再换代，先读官方 `lib/client.js` + renderer 定位，改解析器后重跑，不改 gate 判据去迁就产物。
+
 把步骤 2 打印的最后一行整行粘贴执行，再跑两道闸：
 
 ```bash

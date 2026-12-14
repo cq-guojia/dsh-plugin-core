@@ -117,7 +117,7 @@ test('openSessionView：retain（默认 source）→ binding → open → target
   const host = fakeHost()
   const view = openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
   assert.notEqual(view, null)
-  assert.deepEqual(host.calls.retain, [['s1', { source: DEFAULT_RETAIN_SOURCE }]])
+  assert.deepEqual(host.calls.retain, [['s1', { source: DEFAULT_RETAIN_SOURCE, facets: { conversation: true } }]])
   assert.equal(host.calls.open, 1, 'retain 后应探测拉尾页')
   assert.equal(view.target.getSnapshot().order.length, 1)
   view.loadOlder()
@@ -129,7 +129,15 @@ test('openSessionView：retain（默认 source）→ binding → open → target
 test('openSessionView：retain source 可参数化（写进宿主 retainedBy 的键）', () => {
   const host = fakeHost()
   openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession, retainSource: 'my-plugin' })
-  assert.deepEqual(host.calls.retain, [['s1', { source: 'my-plugin' }]])
+  assert.deepEqual(host.calls.retain, [['s1', { source: 'my-plugin', facets: { conversation: true } }]])
+})
+
+// 0.3.0 真机事故：ui-conversation 只在有引用持有 conversation facet 时才跟随 eventSource；
+// 缺它则 assembler 永不喂事件、target('chat') 空流，弹窗显示「该会话暂无内容」。
+test('openSessionView：retain 必带 conversation facet（0.3.0 会话流门控）', () => {
+  const host = fakeHost()
+  openSessionView({ sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: host.uiSession })
+  assert.deepEqual(host.calls.retain[0][1].facets, { conversation: true })
 })
 
 test('openSessionView：binding 取不到（retain 也没物化）时返回 null 且释放引用', () => {
@@ -559,6 +567,18 @@ test('openPendingApproval：无快照面 → absent；快照不是 Map → inval
   assert.ok('observed' in wrong)
 })
 
+// 0.3.0 真机事故：调用方 inject 没声明 'uiSession.sessionStatus' 时，Cordis 在属性 getter 上抛
+// `cannot get property "uiSession.sessionStatus" without inject`。能力层必须收成 invalid，不冒到槽位。
+test('sessionStatus getter 抛错（inject 未声明子服务）→ invalid，不冒到调用方', () => {
+  const throwing = { get sessionStatus() { throw new Error('cannot get property "uiSession.sessionStatus" without inject') } }
+  const approval = openPendingApproval(throwing, 's1')
+  assert.equal(approval.status, 'invalid')
+  assert.match(approval.reason, /getter threw/)
+  const question = openLiveQuestion(throwing, 's1')
+  assert.equal(question.status, 'invalid')
+  assert.match(question.reason, /getter threw/)
+})
+
 test('openPendingQuestions：取投影里第一组 active，形状不对整体当没有', () => {
   const row = {
     callId: 'call-1',
@@ -831,6 +851,18 @@ test('openSessionView：快照形状漂移 → invalid 诊断（不吞成没卡�
   const invalidScopes = view.diagnostics.filter(d => d.scope === 'approval' || d.scope === 'liveQuestion')
   assert.equal(invalidScopes.length, 2)
   assert.ok(invalidScopes.every(d => d.code === 'capability-invalid'))
+})
+
+test('openSessionView：sessionStatus getter 抛错 → 不崩槽，能力 invalid + 诊断', () => {
+  const host = fakeHost()
+  const throwing = { get sessionStatus() { throw new Error('cannot get property "uiSession.sessionStatus" without inject') } }
+  const view = openSessionView({
+    sessions: host.sessions, uiConversation: host.uiConversation, sessionId: 's1', uiSession: throwing,
+  })
+  assert.ok(view !== null)
+  assert.equal(view.pendingApproval.status, 'invalid')
+  assert.equal(view.pendingQuestion.status, 'invalid')
+  assert.ok(view.diagnostics.some(d => d.scope === 'approval' && d.code === 'capability-invalid'))
 })
 
 test('openSessionView：题卡活体面拿到官方载体', () => {

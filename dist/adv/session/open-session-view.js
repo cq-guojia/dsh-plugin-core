@@ -63,9 +63,14 @@ export function openSessionView(request) {
         const retainFn = S0.retain;
         if (typeof retainFn === 'function') {
             try {
+                // 0.3.0 起 ui-conversation 的 BoundConversation 只在「有 Session 引用持有 conversation facet」
+                // 时才跟随 eventSource（官方 ui-conversation README：rendering owners request this facet）；
+                // 0.2.x 忽略 facets 字段（retain 只解构 source/signal），故此处兼容两代：加 facet 不伤老宿主。
+                // 缺它 ⇒ assembler 永不喂事件 ⇒ target('chat') 空流 ⇒ 弹窗显示「该会话暂无内容」（真机事故）。
+                const retainOptions = { source: retainSource, facets: { conversation: true } };
                 retainedRef = retainFn
-                    .call(S0, id, { source: retainSource });
-                log('info', `sessions.retain(${id}, { source: '${retainSource}' }) 成功：scope 已物化`);
+                    .call(S0, id, retainOptions);
+                log('info', `sessions.retain(${id}, { source: '${retainSource}', facets: { conversation: true } }) 成功：scope 已物化 + 会话流已订阅`);
             }
             catch (err) {
                 log('warn', `sessions.retain(${id}) 抛错（未知会话？）`, err);
@@ -152,14 +157,29 @@ export function openSessionView(request) {
         diagnose({ scope, level: 'warn', code: 'runtime-invalid', sessionId: id, detail: { reason, observed } });
     };
     // 审批与活体题卡读同一个 sessionStatus observable：共享一个底层 listener，避免每次 publish 双通知。
+    // 0.3.0 起 sessionStatus 是 Cordis 子服务（'uiSession.sessionStatus'）：调用方 inject 没声明全名时 getter
+    // 会抛（cannot get property "uiSession.sessionStatus" without inject）。这里兜成诊断 + 能力缺席，
+    // 不让整张预览槽崩掉；根因修在调用方 inject 声明（demo real-sessions.ts 已补两个名字）。
+    // getter 只读一次：后面 openPendingApproval / openLiveQuestion 各自再读时已由本仓能力层兜住。
+    let statusFace;
+    try {
+        statusFace = uiSession?.sessionStatus;
+    }
+    catch (err) {
+        diagnose({
+            scope: 'approval', level: 'warn', code: 'capability-invalid', sessionId: id,
+            detail: { reason: 'uiSession.sessionStatus getter threw (missing uiSession.sessionStatus in inject?)', error: err instanceof Error ? err.message : String(err) },
+        });
+    }
     let statusSubscribe;
-    if (typeof uiSession?.sessionStatus?.subscribe === 'function') {
+    if (statusFace !== undefined && typeof statusFace.subscribe === 'function') {
+        const face = statusFace;
         const listeners = new Set();
         let unsubscribe = null;
         statusSubscribe = (listener) => {
             listeners.add(listener);
             if (listeners.size === 1) {
-                unsubscribe = uiSession.sessionStatus.subscribe(() => {
+                unsubscribe = face.subscribe(() => {
                     for (const fn of [...listeners])
                         fn();
                 });

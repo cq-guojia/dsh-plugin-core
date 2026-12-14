@@ -155,9 +155,10 @@ function walk(dir, exts, out = [], opts = {}) {
   return out
 }
 
-/** 官方 css$N 是整条拼接表达式（含 + require.asset(...) +），必须整条求值，不能只取第一段引号。 */
+/** 官方 css 是整条拼接表达式（旧 + require.asset(...)、0.3.0 + context.asset(...)），必须整条求值。 */
 function evalCssExpr(expr) {
-  const sandbox = { require: { asset: (p) => `asset:${p}` } }
+  const asset = (p) => `asset:${p}`
+  const sandbox = { require: { asset }, context: { asset } }
   return vm.runInNewContext(`(${expr})`, sandbox, { timeout: 1000 })
 }
 
@@ -235,7 +236,61 @@ function parseClient(text) {
     }
     m = re.exec(text)
   }
-  return { css, tags }
+  return { css, tags, sheets: parseStylesheets(text) }
+}
+
+/**
+ * 0.3.0 新形态：模块 factory 返回值里
+ *   meta:()=>({stylesheets:{"src/client/chat/ChatView.module.css":{text:context=>`.hash_frame{...}`}, ...}})
+ * 逐条抽 {path, expr, line}；path 与 CSS 绑定在同一条，无需像旧 css/tagId 那样按后缀配对。
+ * 同时兼容 text 值是直接字符串（`text:\`.x{}\``）与箭头函数（`text:context=>\`.x{}\``）。
+ */
+const SHEET_ENTRY_RE = /"([^"\s]+\.module\.css)"\s*:\s*\{\s*text\s*:\s*(?:[\w$]+\s*=>\s*)?/g
+/**
+ * 读一条 sheet 的 CSS 表达式：从首个引号起，跨过 `+ require.asset(...)` 等拼接段，
+ * 在对象闭合 `}`、逗号或分号处停。新形态 `text:context=>`...`}` 后是 `}`，不能沿用
+ * readCssExpr 的「找分号」策略（会跨到下一条 stylesheet 的 CSS 里）。
+ */
+function readSheetExpr(text, first) {
+  let expr = first.literal
+  let i = first.end
+  while (i < text.length) {
+    const ch = text[i]
+    if (ch === '"' || ch === '`') {
+      const q = readQuoted(text, i)
+      if (q === null) break
+      expr += text.slice(i, q.end)
+      i = q.end
+      continue
+    }
+    if (ch === '}' || ch === ',' || ch === ';') break
+    expr += ch
+    i++
+  }
+  return { expr, end: i }
+}
+function parseStylesheets(text) {
+  const sheets = []
+  const head = text.indexOf('stylesheets:')
+  if (head < 0) return sheets
+  // 只在 stylesheets 声明之后的区间扫，避免别处的 *.module.css 字符串混入。
+  const region = text.slice(head)
+  const re = new RegExp(SHEET_ENTRY_RE.source, 'g')
+  let m = re.exec(region)
+  while (m !== null) {
+    const q = readQuoted(region, re.lastIndex)
+    if (q !== null) {
+      const got = readSheetExpr(region, q)
+      sheets.push({
+        path: m[1],
+        expr: got.expr,
+        line: atLine(text, head + m.index),
+      })
+      re.lastIndex = Math.max(re.lastIndex, got.end)
+    }
+    m = re.exec(region)
+  }
+  return sheets
 }
 
 /** 子文件与全局样式表的纯字符串 CSS 只进集合面；拼接声明由 parseClient 求值，不在这里重复收。 */
@@ -390,28 +445,37 @@ function runGate(pkgs, facts) {
 
   const shapeBad = []
   let tagTotal = 0
+  let sheetTotal = 0
   for (const name of expected) {
     const c = perPkg.find((x) => x.name === name)
     if (c === undefined) {
       shapeBad.push(`${name}: 无 client.js`)
       continue
     }
+    const parsed = c.files.filter((f) => f.parsed !== null).map((f) => f.parsed)
+    // 旧形态（≤0.2.x）：style[data-plugin-css] + dataset.pluginCss + tagId 值。
     const hasSelector = /style\[data-plugin-css=/.test(c.text)
     const hasDataset = /dataset\.pluginCss\s*=/.test(c.text)
-    const values = c.files.filter((f) => f.parsed !== null)
-      .flatMap((f) => f.parsed.tags.map((t) => t.value))
-    tagTotal += values.length
+    const values = parsed.flatMap((p) => p.tags.map((t) => t.value))
     const badFormat = values.filter((v) => !v.startsWith(`${name}/`)
       || !v.endsWith('.module.css')
       || v.slice(name.length + 1).includes('/'))
-    if (!hasSelector || !hasDataset || values.length === 0 || badFormat.length > 0) {
-      shapeBad.push(`${name}: selector=${hasSelector} dataset=${hasDataset} tagId=${values.length} 格式异常=${badFormat.length}`)
+    const oldShape = hasSelector && hasDataset && values.length > 0 && badFormat.length === 0
+    // 新形态（0.3.0+）：meta().stylesheets 的 path 必须是 src/.../<Module>.module.css。
+    const sheets = parsed.flatMap((p) => p.sheets)
+    const badSheetPath = sheets.filter((s) => !/^src\/.*\.module\.css$/.test(s.path)).map((s) => s.path)
+    const hasMeta = /meta\s*:\s*\(\s*\)\s*=>\s*\(\s*\{\s*stylesheets\s*:/.test(c.text)
+    const newShape = hasMeta && sheets.length > 0 && badSheetPath.length === 0
+    tagTotal += values.length
+    sheetTotal += sheets.length
+    if (!oldShape && !newShape) {
+      shapeBad.push(`${name}: 旧形态(selector=${hasSelector} dataset=${hasDataset} tagId=${values.length} 格式异常=${badFormat.length}) 新形态(meta=${hasMeta} sheets=${sheets.length} 路径异常=${badSheetPath.length})`)
     }
   }
   checks.push({
-    name: '③ 逐包 data-plugin-css + tagId 前缀',
+    name: '③ 逐包 CSS 注入形态（旧 data-plugin-css / 新 meta().stylesheets）',
     ok: shapeBad.length === 0,
-    observed: `逐包检查 ${expected.length} 个注入包；tagId 声明 ${tagTotal} 条；异常 ${shapeBad.length === 0 ? '无' : shapeBad.join(' | ')}`,
+    observed: `逐包检查 ${expected.length} 个注入包；旧 tagId 声明 ${tagTotal} 条 / 新 stylesheets 声明 ${sheetTotal} 条；异常 ${shapeBad.length === 0 ? '无' : shapeBad.join(' | ')}`,
     at: 'lib/client.js',
   })
 
@@ -419,22 +483,40 @@ function runGate(pkgs, facts) {
   let decls = 0
   let tagDecls = 0
   let paired = 0
+  let sheetDecls = 0
+  let sheetParsed = 0
   let semanticsTotal = 0
   const moduleOwners = new Map()
+  const addModule = (module, name, where) => {
+    const owner = moduleOwners.get(module)
+    if (owner !== undefined && owner !== name) parseBad.push(`${where} 模块名跨包重复：${module}（${owner} / ${name}）`)
+    moduleOwners.set(module, name)
+  }
+  const addCss = (expr, where) => {
+    try {
+      const value = evalCssExpr(expr)
+      if (typeof value !== 'string') throw new Error('求值结果非字符串')
+      const semantics = parseSemantics(value)
+      if (semantics.size === 0) throw new Error('抽不出语义名（类名切分形态变了）')
+      semanticsTotal += semantics.size
+      return semantics.size
+    } catch (err) {
+      parseBad.push(`${where} ${err.message}`)
+      return 0
+    }
+  }
   for (const c of perPkg) {
     let pkgDecls = 0
-    let pkgSemantics = 0
     for (const f of c.files) {
       if (f.parsed === null) continue
-      // 独立基准：声明形态一变（let/模板字符串/合并声明）就拦，误拦优于静默给错清单。
-      const rawCss = (f.text.match(/(?:const|let|var)[ \t]+css(?:\$\d+)?[ \t]*=/g) ?? []).length
-      const rawTags = (f.text.match(/(?:const|let|var)[ \t]+tagId(?:\$\d+)?[ \t]*=/g) ?? []).length
+      // 旧形态独立基准：声明形态一变（let/模板字符串/合并声明）就拦，误拦优于静默给错清单。
+      const rawCss = (f.text.match(/(?:const|let|var)[ \t]+css(?:\$\d+)?[ \t]*=[ \t]*["'`]/g) ?? []).length
+      const rawTags = (f.text.match(/(?:const|let|var)[ \t]+tagId(?:\$\d+)?[ \t]*=[ \t]*["'`]/g) ?? []).length
       if (rawCss !== f.parsed.css.length || rawTags !== f.parsed.tags.length) {
         parseBad.push(`${c.name}/${f.file}: 声明形态变化（原文 css=${rawCss}/tagId=${rawTags}，解析 css=${f.parsed.css.length}/tagId=${f.parsed.tags.length}）`)
       }
       const pairs = pairCss(f.parsed)
       decls += f.parsed.css.length
-      pkgDecls += f.parsed.css.length
       tagDecls += f.parsed.tags.length
       if (f.parsed.css.length !== f.parsed.tags.length) {
         parseBad.push(`${c.name}/${f.file}: css=${f.parsed.css.length} tagId=${f.parsed.tags.length}`)
@@ -445,33 +527,35 @@ function runGate(pkgs, facts) {
           parseBad.push(`${c.name}/${f.file}:${p.css.line} 未配对`)
           continue
         }
-        try {
-          const value = evalCssExpr(p.css.expr)
-          if (typeof value !== 'string') throw new Error('求值结果非字符串')
-          const semantics = parseSemantics(value)
-          if (semantics.size === 0) throw new Error('抽不出语义名（类名切分形态变了）')
-          semanticsTotal += semantics.size
-          pkgSemantics += semantics.size
-          paired++
-          const module = basename(p.tag.value).replace(/\.module\.css$/, '')
-          const owner = moduleOwners.get(module)
-          if (owner !== undefined && owner !== c.name) parseBad.push(`模块名跨包重复：${module}（${owner} / ${c.name}）`)
-          moduleOwners.set(module, c.name)
-        } catch (err) {
-          parseBad.push(`${c.name}/${f.file}:${p.css.line} ${err.message}`)
-        }
+        const n = addCss(p.css.expr, `${c.name}/${f.file}:${p.css.line}`)
+        if (n > 0) { paired++; pkgDecls++ }
+        const module = basename(p.tag.value).replace(/\.module\.css$/, '')
+        addModule(module, c.name, `${c.name}/${f.file}:${p.css.line}`)
+      }
+      // 新形态：sheet 的 path 自带模块名，直接求值 + 抽语义名，不存在 css/tagId 配对。
+      for (const s of f.parsed.sheets) {
+        sheetDecls++
+        const n = addCss(s.expr, `${c.name}/${f.file}:${s.line}`)
+        if (n > 0) { sheetParsed++; pkgDecls++ }
+        const module = basename(s.path).replace(/\.module\.css$/, '')
+        addModule(module, c.name, `${c.name}/${f.file}:${s.line}`)
       }
     }
-    if (expected.includes(c.name) && (pkgDecls === 0 || pkgSemantics === 0)) {
+    // 每个注入包必须至少提供一条可用 CSS 声明（旧 css 或新 sheet 都算）。
+    if (expected.includes(c.name) && pkgDecls === 0) {
       parseBad.push(`${c.name}: 注入包无可用 css 声明`)
     }
   }
   const assetCount = (perPkg.map((c) => c.files.map((f) => f.text).join('\n')).join('\n')
     .match(/\+\s*require\.asset\(/g) ?? []).length
+  const hasOld = decls > 0
+  const hasNew = sheetDecls > 0
+  const oldOk = !hasOld || (paired === decls && paired === tagDecls)
+  const newOk = !hasNew || sheetParsed === sheetDecls
   checks.push({
     name: '④ 逐包拼接求值 + 配对完整性 + 类名切分',
-    ok: decls > 0 && paired === decls && paired === tagDecls && parseBad.length === 0,
-    observed: `css 声明 ${decls}；tagId 声明 ${tagDecls}；成功配对 ${paired}；抽出语义名 ${semanticsTotal}；+ require.asset ${assetCount}（仅记录）；异常 ${parseBad.slice(0, 3).join(' | ') || '无'}`,
+    ok: (hasOld || hasNew) && semanticsTotal > 0 && oldOk && newOk && parseBad.length === 0,
+    observed: `旧 css 声明 ${decls} / tagId ${tagDecls} / 配对 ${paired}；新 stylesheets ${sheetDecls} / 求值成功 ${sheetParsed}；抽出语义名 ${semanticsTotal}；+ require.asset ${assetCount}（仅记录）；异常 ${parseBad.slice(0, 3).join(' | ') || '无'}`,
     at: 'lib/client.js',
   })
   return { checks, perPkg, extra, versions }
@@ -491,6 +575,16 @@ function officialSurface(perPkg, prefixes) {
         cssOnly += `${css}\n`
         if (!allowed.has(c.name)) continue
         const module = basename(p.tag.value).replace(/\.module\.css$/, '')
+        const entry = modules.get(module) ?? new Set()
+        for (const semantic of parseSemantics(css)) entry.add(semantic)
+        modules.set(module, entry)
+      }
+      // 0.3.0 新形态：meta().stylesheets 的每条 {path, css} 直接进类面。
+      for (const s of main.parsed.sheets) {
+        const css = evalCssExpr(s.expr)
+        cssOnly += `${css}\n`
+        if (!allowed.has(c.name)) continue
+        const module = basename(s.path).replace(/\.module\.css$/, '')
         const entry = modules.get(module) ?? new Set()
         for (const semantic of parseSemantics(css)) entry.add(semantic)
         modules.set(module, entry)
@@ -636,8 +730,13 @@ function selfCheck() {
     '包版本与基线版本不一致必须红',
   )
   assert.ok(
-    contractProblems({ ...gateBase, usedModules: ['M', 'N'] }, gateFacts, gateUsed, gateDec).some((p) => p.includes('模块集合漂移')),
-    'usedModules ∪ unusedModules 与 modules 不一致必须红',
+    !contractProblems({ ...gateBase, usedModules: ['M', 'N'] }, gateFacts, gateUsed, gateDec).some((p) => p.includes('模块集合漂移')),
+    '本仓挂了官方已删模块（used-only）是合法差异，不由基线漂移闸拦（交 contractReport 报）',
+  )
+  assert.ok(
+    contractProblems({ ...gateBase, modules: { M: { used: ['a'], defined: ['a'], css: [], tsx: [] }, N: { used: ['z'], defined: ['z'], css: [], tsx: [] } } }, gateFacts, gateUsed, gateDec)
+      .some((p) => p.includes('模块集合漂移')),
+    'modules 里有未登记进 used/unused 的模块必须红',
   )
   assert.ok(
     contractProblems({ ...gateBase, unusedModules: { M: ['a'] } }, gateFacts, gateUsed, gateDec).some((p) => p.includes('同时包含')),
@@ -1048,8 +1147,12 @@ function contractProblems(base, facts, used, decisions) {
   const usedList = [...(base.usedModules ?? [])].sort()
   const unusedList = Object.keys(base.unusedModules ?? {}).sort()
   const union = uniq([...usedList, ...unusedList])
-  if (JSON.stringify(union) !== JSON.stringify(allModules)) {
-    problems.push(`基线模块集合漂移：usedModules ∪ unusedModules 与 modules 不一致（${union.length} vs ${allModules.length}），用 --contract 重新生成`)
+  // modules 里每个模块都必须被 used/unused 登记（漏登记才叫漂移）；
+  // 反之 union 可以多于 modules —— 本仓挂了官方当前版已删的模块（如 0.3.0 的 GenericCommandCard）
+  // 是合法差异，由 contractReport 报「官方 src/ 无此 CSS module」，不是基线不完整。
+  const unregistered = allModules.filter((m) => !union.includes(m))
+  if (unregistered.length > 0) {
+    problems.push(`基线模块集合漂移：modules 里的 ${unregistered.join(', ')} 未登记进 usedModules/unusedModules（用 --contract 重新生成）`)
   }
   const overlap = usedList.filter((m) => unusedList.includes(m))
   if (overlap.length > 0) problems.push(`usedModules 与 unusedModules 同时包含 ${overlap.join(', ')}`)

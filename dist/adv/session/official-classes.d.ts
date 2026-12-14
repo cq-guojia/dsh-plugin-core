@@ -1,5 +1,5 @@
 /** 本仓会话预览当前对齐的宿主版本（单一真源；升级核对工具读这里，散落的版本注释不作真源）。 */
-export declare const ALIGNED_HOST_VERSION = "0.2.2-rc.3";
+export declare const ALIGNED_HOST_VERSION = "0.3.0-rc.1";
 /** 语义名 → 真实（带哈希）类名。 */
 export type OfficialClassMap = Map<string, string>;
 /**
@@ -11,6 +11,8 @@ export type OfficialClassMap = Map<string, string>;
 export declare function parseOfficialCss(css: string): OfficialClassMap;
 /**
  * 扫描 document 里官方包注入的 style 标签，按模块缓存解析结果。
+ * 0.3.0 起标签形如 `<style data-plugin="@deepseek-ai/<pkg>" data-path="src/.../<Module>.module.css">`
+ * （renderer 消费官方模块的 meta().stylesheets 后注入）；旧版是 data-plugin-css="…/<Module>.module.css"。
  * 官方 CSS module 分属多个独立包、可能分批注入，只缓存「第一批」会让后注入的模块
  * 永远取不到类名 ⇒ 标签数一变就重扫。
  * 无 document（SSR / 冒烟）时返回空表。

@@ -190,8 +190,8 @@ export function CompactionItemMirror(props: { node: CompactionFace; t: Translate
           className: officialClass('MessageItem', 'compactionContextIcon') ?? '',
           'data-compaction-icon': 'context',
         }, h(IconApiOutlineRegular, {})),
+        // 0.3.0 官方把 compactionDisclosureIcon 改名/搬走，此类名恒取不到；删空挂，保留 data 钩子。
         h('span', {
-          className: officialClass('MessageItem', 'compactionDisclosureIcon') ?? '',
           'data-compaction-disclosure': open ? 'expanded' : 'collapsed',
         }, open ? h(IconChevronDownOutlineRegular, {}) : h(IconChevronRightOutlineRegular, {}))),
       h('span', { className: officialClass('MessageItem', 'compactionTitle') ?? '' }, node.title ?? t('compactionTitle')),
@@ -199,7 +199,7 @@ export function CompactionItemMirror(props: { node: CompactionFace; t: Translate
       h('span', { className: officialClass('MessageItem', 'compactionSummary') ?? '' }, summary),
     ),
     open && summaryText !== null
-      ? h('div', { className: officialClass('MessageItem', 'compactionBody') ?? '' },
+      ? h('div', {},
           h(MarkdownText, { text: summaryText, labels: markdownLabels() }))
       : null,
   )
@@ -284,9 +284,9 @@ export function ModelRetryItemMirror(props: { node: RetryAttemptFace; active: bo
     className: officialClass('MessageItem', 'retryRow') ?? '',
     'data-active': active || undefined,
   },
-    h('summary', { className: officialClass('MessageItem', 'retrySummary') ?? '' },
+    // 0.3.0 官方 retry 行改 DisclosureRow、retrySummary/retryText 语义已删；恒取不到的空类名去掉。
+    h('summary', {},
       h('span', {
-        className: officialClass('MessageItem', 'retryText') ?? '',
         role: 'status',
       }, h(TextShimmer, { active },
         t('retryStatus', { label, retry: node.retry ?? 0, maximum, seconds }))),

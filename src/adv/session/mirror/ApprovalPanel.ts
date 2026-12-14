@@ -123,17 +123,20 @@ export function ApprovalPanelMirror(props: {
         command === undefined ? null : h('div', { className: cls('command') }, command),
       ),
       h('div', { className: cls('actionRow') },
-        h(Button, {
-          variant: 'outline',
-          className: cls('reject'),
-          disabled: answered,
-          onClick: () => { answer('rejected') },
-        }, t('approvalReject')),
-        h(Button, {
-          variant: 'primary',
-          disabled: answered,
-          onClick: () => { answer('allowed-once') },
-        }, t('approvalAllowOnce')),
+        // 0.3.0 官方 actionRow 内无条件包一层 actions（flex/gap8/margin-left:auto）。
+        h('div', { className: cls('actions') },
+          h(Button, {
+            variant: 'outline',
+            className: cls('reject'),
+            disabled: answered,
+            onClick: () => { answer('rejected') },
+          }, t('approvalReject')),
+          h(Button, {
+            variant: 'primary',
+            disabled: answered,
+            onClick: () => { answer('allowed-once') },
+          }, t('approvalAllowOnce')),
+        ),
       ),
     ),
   )

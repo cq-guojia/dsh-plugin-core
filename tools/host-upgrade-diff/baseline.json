@@ -1,5 +1,5 @@
 {
-  "version": "0.2.2-rc.3",
+  "version": "0.3.0-rc.1",
   "source": "官方 npm 包 src/**/*.tsx + *.module.css",
   "modules": {
     "accessibility": {
@@ -10,18 +10,21 @@
         "visuallyHidden"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/accessibility.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/accessibility.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/GenericCommandCard.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ReasoningRow.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/RunningStatus.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnProcessNodeView.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CommandStatusRow.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CompactionItem.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/MessageItem.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ReasoningRow.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/RunningStatus.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnProcessNodeView.tsx"
       ]
     },
     "ApprovalPanel": {
       "used": [
         "actionRow",
+        "actions",
         "body",
         "card",
         "command",
@@ -29,6 +32,7 @@
         "heading",
         "headline",
         "reject",
+        "remember",
         "root",
         "strip",
         "subject",
@@ -36,10 +40,12 @@
         "warningTag",
         "warningTitle",
         "warningTrigger",
+        "withRemember",
         "withSubject"
       ],
       "defined": [
         "actionRow",
+        "actions",
         "body",
         "card",
         "command",
@@ -47,6 +53,7 @@
         "heading",
         "headline",
         "reject",
+        "remember",
         "root",
         "strip",
         "subject",
@@ -54,14 +61,15 @@
         "warningTag",
         "warningTitle",
         "warningTrigger",
+        "withRemember",
         "withSubject"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-approval-0.2.2-rc.3/package/src/client/ApprovalPanel.module.css"
+        "deepseek-ai-dsh-client-ui-approval-0.3.0-rc.1/package/src/client/ApprovalPanel.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-approval-0.2.2-rc.3/package/src/client/ApprovalCard.tsx",
-        "deepseek-ai-dsh-client-ui-approval-0.2.2-rc.3/package/src/client/ApprovalWarning.tsx"
+        "deepseek-ai-dsh-client-ui-approval-0.3.0-rc.1/package/src/client/ApprovalCard.tsx",
+        "deepseek-ai-dsh-client-ui-approval-0.3.0-rc.1/package/src/client/ApprovalWarning.tsx"
       ]
     },
     "AskQuestionCard": {
@@ -88,15 +96,16 @@
         "verdict"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/AskQuestionCard.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/AskQuestionCard.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/AskQuestionCard.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/AskQuestionCard.tsx"
       ]
     },
     "AssistantMarkdown": {
       "used": [
         "body",
+        "reasoning",
         "root",
         "stopped"
       ],
@@ -104,14 +113,15 @@
         "actions",
         "body",
         "md-table-wide",
+        "reasoning",
         "root",
         "stopped"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/AssistantMarkdown.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/AssistantMarkdown.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/AssistantMarkdown.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/AssistantMarkdown.tsx"
       ]
     },
     "AttachmentRail": {
@@ -134,64 +144,50 @@
         "thumbnail"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/AttachmentRail.module.css"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/AttachmentRail.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/AttachmentRail.tsx"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/AttachmentRail.tsx"
       ]
     },
     "bash-sample": {
       "used": [
         "bodyWrap",
         "card",
-        "chevron",
-        "chevronHover",
         "commandInput",
         "errorSummary",
-        "iconIdle",
-        "inspectButton",
         "ioCard",
         "ioDivider",
         "ioLabel",
         "ioSection",
         "ioText",
-        "leading",
-        "root",
         "sep",
         "stoppedSummary",
         "summary",
         "terminal",
-        "title",
         "visuallyHidden"
       ],
       "defined": [
         "bodyWrap",
         "card",
-        "chevron",
-        "chevronHover",
         "commandInput",
         "errorSummary",
-        "iconIdle",
-        "inspectButton",
         "ioCard",
         "ioDivider",
         "ioLabel",
         "ioSection",
         "ioText",
-        "leading",
-        "root",
         "sep",
         "stoppedSummary",
         "summary",
         "terminal",
-        "title",
         "visuallyHidden"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/toolviews/bash-sample.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/toolviews/bash-sample.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/toolviews/bash-sample.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/toolviews/bash-sample.tsx"
       ]
     },
     "ChangedFiles": {
@@ -234,10 +230,10 @@
         "toggle"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ChangedFiles.module.css"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ChangedFiles.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ChangedFiles.tsx"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ChangedFiles.tsx"
       ]
     },
     "ChatGroupSeat": {
@@ -268,14 +264,15 @@
         "title"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ChatGroupSeat.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatGroupSeat.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ChatGroupSeat.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatGroupSeat.tsx"
       ]
     },
     "ChatView": {
       "used": [
+        "asideSlot",
         "callRow",
         "column",
         "flowItem",
@@ -300,6 +297,7 @@
         "turnSpacer"
       ],
       "defined": [
+        "asideSlot",
         "callRow",
         "column",
         "flowItem",
@@ -324,14 +322,15 @@
         "turnSpacer"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ChatView.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatView.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ChatNodeSeat.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ChatView.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/CommandNodeView.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/RunningStatus.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/RunningWhaleTail.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatAside.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatNodeSeat.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ChatView.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CommandNodeView.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/RunningStatus.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/RunningWhaleTail.tsx"
       ]
     },
     "CodeBody": {
@@ -344,10 +343,34 @@
         "renderer"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/code/CodeBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/code/CodeBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/code/CodeBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/code/CodeBody.tsx"
+      ]
+    },
+    "CommandStatusRow": {
+      "used": [
+        "body",
+        "leading",
+        "root",
+        "separator",
+        "summary",
+        "title"
+      ],
+      "defined": [
+        "body",
+        "leading",
+        "root",
+        "separator",
+        "summary",
+        "title"
+      ],
+      "css": [
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CommandStatusRow.module.css"
+      ],
+      "tsx": [
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CommandStatusRow.tsx"
       ]
     },
     "ComposerAttachments": {
@@ -374,10 +397,10 @@
         "thumbnailRefused"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/client/ComposerAttachments.module.css"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/client/ComposerAttachments.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/client/ComposerAttachments.tsx"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/client/ComposerAttachments.tsx"
       ]
     },
     "ContextBody": {
@@ -402,6 +425,7 @@
         "relaySender",
         "section",
         "sectionName",
+        "sectionNotice",
         "sectionText",
         "sections",
         "text"
@@ -427,15 +451,16 @@
         "relaySender",
         "section",
         "sectionName",
+        "sectionNotice",
         "sectionText",
         "sections",
         "text"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ContextBody.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ContextBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ContextBody.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ContextBody.tsx"
       ]
     },
     "ContextInjectionRow": {
@@ -458,11 +483,11 @@
         "toolChanges"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ContextInjectionRow.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ContextInjectionRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ContextInjectionRow.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/SystemPromptRow.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ContextInjectionRow.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/SystemPromptRow.tsx"
       ]
     },
     "Deliverables": {
@@ -499,11 +524,11 @@
         "toggle"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/Deliverables.module.css"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/Deliverables.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/Deliverables.tsx",
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/PresentedFileCard.tsx"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/Deliverables.tsx",
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/PresentedFileCard.tsx"
       ]
     },
     "DropOverlay": {
@@ -522,10 +547,10 @@
         "wrap"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/DropOverlay.module.css"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/DropOverlay.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/DropOverlay.tsx"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/DropOverlay.tsx"
       ]
     },
     "ExcelBody": {
@@ -558,10 +583,10 @@
         "workbook"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/excel/ExcelBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/excel/ExcelBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/excel/excel.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/excel/excel.tsx"
       ]
     },
     "ExitCodeBadge": {
@@ -574,10 +599,10 @@
         "dot"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ExitCodeBadge.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ExitCodeBadge.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ExitCodeBadge.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ExitCodeBadge.tsx"
       ]
     },
     "FileCard": {
@@ -612,10 +637,10 @@
         "spinner"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/FileCard.module.css"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/FileCard.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/FileCard.tsx"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/FileCard.tsx"
       ]
     },
     "FileDiff": {
@@ -661,12 +686,12 @@
         "text"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/FileDiff.module.css"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/FileDiff.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ChangedFiles.tsx",
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/FileDiff.tsx",
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ReviewTab.tsx"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ChangedFiles.tsx",
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/FileDiff.tsx",
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ReviewTab.tsx"
       ]
     },
     "FontNotice": {
@@ -689,10 +714,10 @@
         "warning"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/FontNotice.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/FontNotice.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/FontNotice.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/FontNotice.tsx"
       ]
     },
     "frontmatter-fields": {
@@ -711,34 +736,10 @@
         "value"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/markdown/frontmatter-fields.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/markdown/frontmatter-fields.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/markdown/frontmatter-fields.tsx"
-      ]
-    },
-    "GenericCommandCard": {
-      "used": [
-        "body",
-        "leading",
-        "root",
-        "separator",
-        "summary",
-        "title"
-      ],
-      "defined": [
-        "body",
-        "leading",
-        "root",
-        "separator",
-        "summary",
-        "title"
-      ],
-      "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/GenericCommandCard.module.css"
-      ],
-      "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/GenericCommandCard.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/markdown/frontmatter-fields.tsx"
       ]
     },
     "HtmlBody": {
@@ -751,10 +752,10 @@
         "status"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/html/HtmlBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/html/HtmlBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/html/HtmlBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/html/HtmlBody.tsx"
       ]
     },
     "ImageBody": {
@@ -771,10 +772,10 @@
         "surface"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/image/ImageBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/image/ImageBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/image/ImageBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/image/ImageBody.tsx"
       ]
     },
     "LoadingIndicator": {
@@ -787,10 +788,10 @@
         "loading"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/LoadingIndicator.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/LoadingIndicator.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/LoadingIndicator.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/LoadingIndicator.tsx"
       ]
     },
     "MarkdownBody": {
@@ -805,10 +806,11 @@
         "frontmatterSource"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/markdown/MarkdownBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/markdown/MarkdownBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/markdown/MarkdownBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/SummaryPreview.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/markdown/MarkdownBody.tsx"
       ]
     },
     "MessageIconActions": {
@@ -829,10 +831,10 @@
         "visuallyHidden"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/MessageIconActions.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/MessageIconActions.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/MessageIconActions.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/MessageIconActions.tsx"
       ]
     },
     "MessageImage": {
@@ -851,21 +853,20 @@
         "spinner"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/MessageImage.module.css"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/MessageImage.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-attachment-0.2.2-rc.3/package/src/MessageImage.tsx"
+        "deepseek-ai-dsh-client-ui-attachment-0.3.0-rc.1/package/src/MessageImage.tsx"
       ]
     },
     "MessageItem": {
       "used": [
         "actions",
         "attachmentRow",
-        "compactionBody",
         "compactionButton",
         "compactionContextIcon",
-        "compactionDisclosureIcon",
         "compactionLeading",
+        "compactionOpenIcon",
         "compactionRow",
         "compactionSep",
         "compactionSummary",
@@ -876,13 +877,21 @@
         "fileIcon",
         "fileMeta",
         "fileName",
+        "inheritedHistoryCaption",
+        "inheritedHistoryIcon",
+        "inheritedHistoryLabel",
+        "inheritedHistoryLine",
+        "inheritedHistoryRow",
         "maxTokensTitle",
         "referenceSummary",
+        "retryBesideGroups",
         "retryDetailLabel",
         "retryDetails",
+        "retryLeading",
+        "retryProgress",
         "retryRow",
-        "retrySummary",
-        "retryText",
+        "retrySeparator",
+        "retryTitle",
         "turnErrorCode",
         "turnErrorCopy",
         "turnErrorDot",
@@ -894,11 +903,10 @@
       ],
       "defined": [
         "attachmentRow",
-        "compactionBody",
         "compactionButton",
         "compactionContextIcon",
-        "compactionDisclosureIcon",
         "compactionLeading",
+        "compactionOpenIcon",
         "compactionRow",
         "compactionSep",
         "compactionSummary",
@@ -909,13 +917,21 @@
         "fileIcon",
         "fileMeta",
         "fileName",
+        "inheritedHistoryCaption",
+        "inheritedHistoryIcon",
+        "inheritedHistoryLabel",
+        "inheritedHistoryLine",
+        "inheritedHistoryRow",
         "maxTokensTitle",
         "referenceSummary",
+        "retryBesideGroups",
         "retryDetailLabel",
         "retryDetails",
+        "retryLeading",
+        "retryProgress",
         "retryRow",
-        "retrySummary",
-        "retryText",
+        "retrySeparator",
+        "retryTitle",
         "turnErrorCode",
         "turnErrorCopy",
         "turnErrorDot",
@@ -926,12 +942,12 @@
         "userStack"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/MessageItem.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/MessageItem.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/CompactionItem.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/MessageItem.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/UserContent.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/CompactionItem.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/MessageItem.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/UserContent.tsx"
       ]
     },
     "OfficeBody": {
@@ -942,10 +958,10 @@
         "body"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/OfficeBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/OfficeBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/OfficeBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/OfficeBody.tsx"
       ]
     },
     "PdfBody": {
@@ -972,10 +988,10 @@
         "textLayer"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/pdf/PdfBody.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/pdf/PdfBody.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/pdf/pdf.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/pdf/pdf.tsx"
       ]
     },
     "PlanReviewPanel": {
@@ -1006,10 +1022,10 @@
         "title"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/PlanReviewPanel.module.css"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/PlanReviewPanel.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/PlanReviewPanel.tsx"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/PlanReviewPanel.tsx"
       ]
     },
     "PreferenceRow": {
@@ -1030,30 +1046,48 @@
         "title"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/settings/PreferenceRow.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/settings/PreferenceRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/settings/PreferenceRow.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/settings/PreferenceRow.tsx"
       ]
     },
     "PresentRow": {
       "used": [
-        "inspect",
         "output",
         "paths",
         "summary"
       ],
       "defined": [
-        "inspect",
         "output",
         "paths",
         "summary"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/PresentRow.module.css"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/PresentRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/PresentRow.tsx"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/PresentRow.tsx"
+      ]
+    },
+    "ProgramCallRow": {
+      "used": [
+        "count",
+        "description",
+        "detail",
+        "root"
+      ],
+      "defined": [
+        "count",
+        "description",
+        "detail",
+        "root"
+      ],
+      "css": [
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ProgramCallRow.module.css"
+      ],
+      "tsx": [
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ProgramCallRow.tsx"
       ]
     },
     "QuestionComposer": {
@@ -1152,10 +1186,10 @@
         "waitStatus"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/QuestionComposer.module.css"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/QuestionComposer.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/QuestionComposer.tsx"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/QuestionComposer.tsx"
       ]
     },
     "QuestionReplyView": {
@@ -1186,10 +1220,10 @@
         "time"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/QuestionReplyView.module.css"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/QuestionReplyView.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-user-questions-0.2.2-rc.3/package/src/client/QuestionReplyView.tsx"
+        "deepseek-ai-dsh-client-ui-user-questions-0.3.0-rc.1/package/src/client/QuestionReplyView.tsx"
       ]
     },
     "QuestionToolRow": {
@@ -1200,10 +1234,10 @@
         "panelButton"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/QuestionToolRow.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/QuestionToolRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/QuestionToolRow.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/QuestionToolRow.tsx"
       ]
     },
     "ReasoningRow": {
@@ -1228,10 +1262,10 @@
         "title"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ReasoningRow.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ReasoningRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/ReasoningRow.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/ReasoningRow.tsx"
       ]
     },
     "ReviewTab": {
@@ -1268,56 +1302,115 @@
         "tools"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ReviewTab.module.css"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ReviewTab.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-deliverables-0.2.2-rc.3/package/src/client/ReviewTab.tsx"
+        "deepseek-ai-dsh-client-ui-deliverables-0.3.0-rc.1/package/src/client/ReviewTab.tsx"
+      ]
+    },
+    "SettingsRow": {
+      "used": [
+        "error",
+        "row",
+        "title"
+      ],
+      "defined": [
+        "error",
+        "row",
+        "title"
+      ],
+      "css": [
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/source/SettingsRow.module.css"
+      ],
+      "tsx": [
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/source/SettingsRow.tsx"
       ]
     },
     "SkillRow": {
       "used": [
         "bodyWrap",
         "card",
-        "chevron",
-        "chevronHover",
         "errorSummary",
-        "iconIdle",
-        "inspectButton",
         "instructions",
         "instructionsCard",
         "instructionsHeader",
-        "leading",
-        "row",
         "separator",
         "stoppedSummary",
         "summary",
-        "title",
         "visuallyHidden"
       ],
       "defined": [
         "bodyWrap",
         "card",
-        "chevron",
-        "chevronHover",
         "errorSummary",
-        "iconIdle",
-        "inspectButton",
         "instructions",
         "instructionsCard",
         "instructionsHeader",
-        "leading",
-        "row",
         "separator",
         "stoppedSummary",
         "summary",
-        "title",
         "visuallyHidden"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-skill-0.2.2-rc.3/package/src/client/SkillRow.module.css"
+        "deepseek-ai-dsh-client-ui-skill-0.3.0-rc.1/package/src/client/SkillRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-skill-0.2.2-rc.3/package/src/client/SkillRow.tsx"
+        "deepseek-ai-dsh-client-ui-skill-0.3.0-rc.1/package/src/client/SkillRow.tsx"
+      ]
+    },
+    "SourceBody": {
+      "used": [
+        "action",
+        "actions",
+        "editor",
+        "language",
+        "notice",
+        "renderer",
+        "toolbar"
+      ],
+      "defined": [
+        "action",
+        "actions",
+        "cm-content",
+        "cm-cursor",
+        "cm-editor",
+        "cm-focused",
+        "cm-gutterElement",
+        "cm-gutters",
+        "cm-line",
+        "cm-lineNumbers",
+        "cm-panel",
+        "cm-panels-top",
+        "cm-scroller",
+        "cm-search",
+        "cm-searchMatch",
+        "cm-searchMatch-selected",
+        "cm-selectionBackground",
+        "cm-selectionLayer",
+        "editor",
+        "language",
+        "notice",
+        "renderer",
+        "tok-atom",
+        "tok-bool",
+        "tok-className",
+        "tok-comment",
+        "tok-function",
+        "tok-keyword",
+        "tok-link",
+        "tok-number",
+        "tok-operator",
+        "tok-punctuation",
+        "tok-string",
+        "tok-string2",
+        "tok-typeName",
+        "toolbar"
+      ],
+      "css": [
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/source/SourceBody.module.css"
+      ],
+      "tsx": [
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/source/source-preview.tsx"
       ]
     },
     "stat-dialog": {
@@ -1342,11 +1435,11 @@
         "titleValue"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/stat-dialog.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/stat-dialog.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/StatsPills.tsx",
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnUsagePanel.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/StatsPills.tsx",
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnUsagePanel.tsx"
       ]
     },
     "StatsPills": {
@@ -1363,10 +1456,10 @@
         "sep"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/StatsPills.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/StatsPills.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/StatsPills.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/StatsPills.tsx"
       ]
     },
     "TextPreview": {
@@ -1378,6 +1471,7 @@
         "empty",
         "emptyIcon",
         "emptyLine",
+        "externalActions",
         "header",
         "line",
         "more",
@@ -1401,6 +1495,7 @@
         "empty",
         "emptyIcon",
         "emptyLine",
+        "externalActions",
         "header",
         "line",
         "lineMark",
@@ -1418,31 +1513,36 @@
         "wrap"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/TextPreview.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/TextPreview.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/PreviewFrame.tsx",
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/TextPreview.tsx",
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/TextTitle.tsx",
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/FontNotice.tsx",
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/office/OfficeBody.tsx",
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/text/TextBody.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/PreviewFrame.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/SummaryPreview.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/TextPreview.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/TextTitle.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/FontNotice.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/office/OfficeBody.tsx",
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/text/TextBody.tsx"
       ]
     },
     "ToolCallTree": {
       "used": [
         "callRow",
-        "subCalls"
+        "nested",
+        "omission",
+        "rows"
       ],
       "defined": [
         "callRow",
-        "subCalls"
+        "nested",
+        "omission",
+        "rows"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/ToolCallTree.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/ToolCallTree.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/ToolCallTree.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/ToolCallTree.tsx"
       ]
     },
     "ToolDetails": {
@@ -1495,10 +1595,10 @@
         "unchanged"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ToolDetails.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ToolDetails.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ToolDetails.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ToolDetails.tsx"
       ]
     },
     "ToolRow": {
@@ -1508,6 +1608,7 @@
         "chevron",
         "codeBody",
         "detailsBodyWrap",
+        "detailsInspect",
         "diffAdded",
         "diffBody",
         "diffRemoved",
@@ -1519,7 +1620,6 @@
         "imageBody",
         "imageExtra",
         "imageMeta",
-        "inspectButton",
         "ioCard",
         "ioDivider",
         "ioLabel",
@@ -1545,6 +1645,7 @@
         "bodyWrap",
         "codeBody",
         "detailsBodyWrap",
+        "detailsInspect",
         "diffAdded",
         "diffBody",
         "diffRemoved",
@@ -1556,7 +1657,6 @@
         "imageBody",
         "imageExtra",
         "imageMeta",
-        "inspectButton",
         "ioCard",
         "ioDivider",
         "ioLabel",
@@ -1578,11 +1678,12 @@
         "webBody"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ToolRow.module.css"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ToolRow.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/QuestionToolRow.tsx",
-        "deepseek-ai-dsh-client-ui-tool-0.2.2-rc.3/package/src/client/tool/components/ToolRow.tsx"
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ProgramCallRow.tsx",
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/QuestionToolRow.tsx",
+        "deepseek-ai-dsh-client-ui-tool-0.3.0-rc.1/package/src/client/tool/components/ToolRow.tsx"
       ]
     },
     "TurnNavigator": {
@@ -1619,10 +1720,10 @@
         "slot"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnNavigator.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnNavigator.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnNavigator.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnNavigator.tsx"
       ]
     },
     "TurnProcessNodeView": {
@@ -1639,10 +1740,10 @@
         "root"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnProcessNodeView.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnProcessNodeView.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnProcessNodeView.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnProcessNodeView.tsx"
       ]
     },
     "TurnTailNodeView": {
@@ -1655,10 +1756,10 @@
         "root"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnTailNodeView.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnTailNodeView.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnTailNodeView.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnTailNodeView.tsx"
       ]
     },
     "TurnTriggerNodeView": {
@@ -1689,10 +1790,10 @@
         "title"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnTriggerNodeView.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnTriggerNodeView.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnTriggerNodeView.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnTriggerNodeView.tsx"
       ]
     },
     "TurnUsagePanel": {
@@ -1707,10 +1808,10 @@
         "trigger"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnUsagePanel.module.css"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnUsagePanel.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-chat-0.2.2-rc.3/package/src/client/chat/TurnUsagePanel.tsx"
+        "deepseek-ai-dsh-client-ui-chat-0.3.0-rc.1/package/src/client/chat/TurnUsagePanel.tsx"
       ]
     },
     "ZoomViewport": {
@@ -1727,28 +1828,39 @@
         "surface"
       ],
       "css": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/zoom/ZoomViewport.module.css"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/zoom/ZoomViewport.module.css"
       ],
       "tsx": [
-        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.2.2-rc.3/package/src/client/zoom/ZoomViewport.tsx"
+        "deepseek-ai-dsh-client-ui-sidebar-documentpreview-0.3.0-rc.1/package/src/client/zoom/ZoomViewport.tsx"
       ]
     }
   },
   "pending": {
     "ChatView": [
+      "asideSlot",
       "textInteraction"
     ],
     "MessageItem": [
-      "actions"
+      "actions",
+      "compactionOpenIcon",
+      "inheritedHistoryCaption",
+      "inheritedHistoryIcon",
+      "inheritedHistoryLabel",
+      "inheritedHistoryLine",
+      "inheritedHistoryRow",
+      "retryBesideGroups",
+      "retryLeading",
+      "retryProgress",
+      "retrySeparator",
+      "retryTitle"
     ],
     "ApprovalPanel": [
+      "remember",
       "warningPopover",
       "warningTag",
       "warningTitle",
-      "warningTrigger"
-    ],
-    "bash-sample": [
-      "inspectButton"
+      "warningTrigger",
+      "withRemember"
     ],
     "FileDiff": [
       "cell",
@@ -1760,23 +1872,23 @@
     ],
     "ToolRow": [
       "chevron",
-      "inspectButton"
+      "detailsInspect"
+    ],
+    "ContextBody": [
+      "sectionNotice"
     ],
     "Deliverables": [
       "hostStatus"
     ],
-    "PresentRow": [
-      "inspect"
-    ],
     "MessageImage": [
       "spinner"
+    ],
+    "AssistantMarkdown": [
+      "reasoning"
     ],
     "QuestionComposer": [
       "reviewNote",
       "waitButton"
-    ],
-    "SkillRow": [
-      "inspectButton"
     ]
   },
   "usedModules": [
@@ -1791,7 +1903,6 @@
     "Deliverables",
     "ExitCodeBadge",
     "FileDiff",
-    "GenericCommandCard",
     "MessageIconActions",
     "MessageImage",
     "MessageItem",
@@ -1822,6 +1933,14 @@
     "CodeBody": [
       "code",
       "renderer"
+    ],
+    "CommandStatusRow": [
+      "body",
+      "leading",
+      "root",
+      "separator",
+      "summary",
+      "title"
     ],
     "ComposerAttachments": [
       "failureGlyph",
@@ -1932,6 +2051,12 @@
       "selector",
       "title"
     ],
+    "ProgramCallRow": [
+      "count",
+      "description",
+      "detail",
+      "root"
+    ],
     "QuestionToolRow": [
       "panelButton"
     ],
@@ -1951,6 +2076,20 @@
       "tool",
       "tools"
     ],
+    "SettingsRow": [
+      "error",
+      "row",
+      "title"
+    ],
+    "SourceBody": [
+      "action",
+      "actions",
+      "editor",
+      "language",
+      "notice",
+      "renderer",
+      "toolbar"
+    ],
     "StatsPills": [
       "anchor",
       "label",
@@ -1965,6 +2104,7 @@
       "empty",
       "emptyIcon",
       "emptyLine",
+      "externalActions",
       "header",
       "line",
       "more",
@@ -1982,7 +2122,9 @@
     ],
     "ToolCallTree": [
       "callRow",
-      "subCalls"
+      "nested",
+      "omission",
+      "rows"
     ],
     "TurnNavigator": [
       "fadeBottom",
@@ -2010,69 +2152,74 @@
   "packages": [
     {
       "name": "@deepseek-ai/dsh-client-ui-approval",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-attachment",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-chat",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-conversation",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-deliverables",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-primitives",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-renderer",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-skill",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-slots",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-theme",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-tool",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-user-questions",
-      "version": "0.2.2-rc.3"
+      "version": "0.3.0-rc.1"
     }
   ],
   "decisionKinds": {
+    "ApprovalPanel.actions": "aligned",
     "ApprovalPanel.description": "aligned",
     "ApprovalPanel.heading": "aligned",
+    "ApprovalPanel.remember": "notApplicable",
     "ApprovalPanel.subject": "aligned",
     "ApprovalPanel.warningPopover": "notApplicable",
     "ApprovalPanel.warningTag": "notApplicable",
     "ApprovalPanel.warningTitle": "notApplicable",
     "ApprovalPanel.warningTrigger": "notApplicable",
+    "ApprovalPanel.withRemember": "notApplicable",
     "ApprovalPanel.withSubject": "aligned",
-    "bash-sample.inspectButton": "notApplicable",
+    "AssistantMarkdown.reasoning": "noop",
+    "ChatView.asideSlot": "notApplicable",
     "ChatView.historyHidden": "aligned",
     "ChatView.textInteraction": "notApplicable",
+    "ContextBody.sectionNotice": "notApplicable",
     "Deliverables.hostStatus": "notApplicable",
     "FileDiff.cell": "notApplicable",
     "FileDiff.column": "notApplicable",
@@ -2082,15 +2229,24 @@
     "FileDiff.splitLine": "notApplicable",
     "MessageImage.spinner": "notApplicable",
     "MessageItem.actions": "noop",
-    "PresentRow.inspect": "notApplicable",
+    "MessageItem.compactionOpenIcon": "notApplicable",
+    "MessageItem.inheritedHistoryCaption": "notApplicable",
+    "MessageItem.inheritedHistoryIcon": "notApplicable",
+    "MessageItem.inheritedHistoryLabel": "notApplicable",
+    "MessageItem.inheritedHistoryLine": "notApplicable",
+    "MessageItem.inheritedHistoryRow": "notApplicable",
+    "MessageItem.retryBesideGroups": "notApplicable",
+    "MessageItem.retryLeading": "notApplicable",
+    "MessageItem.retryProgress": "notApplicable",
+    "MessageItem.retrySeparator": "notApplicable",
+    "MessageItem.retryTitle": "notApplicable",
     "QuestionComposer.customRowYielded": "aligned",
     "QuestionComposer.reviewNote": "notApplicable",
     "QuestionComposer.waitButton": "notApplicable",
-    "SkillRow.inspectButton": "notApplicable",
     "ToolRow.chevron": "noop",
+    "ToolRow.detailsInspect": "notApplicable",
     "ToolRow.fileLinks": "aligned",
     "ToolRow.fileTargetLink": "aligned",
-    "ToolRow.inspectButton": "notApplicable",
     "TurnTriggerNodeView.continuation": "aligned"
   },
   "hostServices": {

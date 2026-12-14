@@ -189,7 +189,12 @@ export function connectRealSessions(ctx: SessionHostContext): void {
     list.subscribe(pull)
   })
   // 单独 inject：uiSession 是宿主恒在的服务（ui-session 注册名硬编码），接到之前不打开预览。
-  ctx.inject(['uiSession'], (sub: unknown) => {
+  // 0.3.0 起 sessionStatus 是独立 Cordis 子服务（ui-session-status 包 super(ctx,'uiSession.sessionStatus')）：
+  // 读它必须在**同一个 inject 纤维**里声明全名，否则 Cordis 抛
+  // `cannot get property "uiSession.sessionStatus" without inject`，点开预览直接崩槽。
+  // 官方 README 原话：读 ctx.uiSession.sessionStatus 的插件把 'uiSession' 与 'uiSession.sessionStatus'
+  // 都列进 inject。两个一起声明，接到之前仍不打开预览（服务缺席就保持 unavailable）。
+  ctx.inject(['uiSession', 'uiSession.sessionStatus'], (sub: unknown) => {
     const uiSession = (sub as Record<string, unknown>).uiSession
     if (uiSession !== undefined && uiSession !== null) uiSessionService = uiSession as UiSessionFace
   })

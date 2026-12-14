@@ -88,7 +88,12 @@ export function openPendingApproval(
   sessionId: string,
   options: OpenApprovalOptions = {},
 ): Capability<PendingApprovalFace | undefined> {
-  const status = uiSession?.sessionStatus
+  let status: UiSessionFace['sessionStatus'] | undefined
+  try { status = uiSession?.sessionStatus } catch (err) {
+    // 0.3.0 的 sessionStatus 是 Cordis 子服务：调用方 inject 没声明全名时 getter 抛，
+    // 这里收成 invalid（带实测错误），不让异常冒到 openSessionView / 槽位渲染。
+    return capabilityInvalid('uiSession.sessionStatus getter threw (missing uiSession.sessionStatus in inject)', { error: errorText(err) })
+  }
   if (status === undefined || typeof status.getSnapshot !== 'function' || typeof status.subscribe !== 'function') {
     return capabilityAbsent('uiSession.sessionStatus has no getSnapshot/subscribe surface')
   }

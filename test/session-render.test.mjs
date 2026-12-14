@@ -20,12 +20,17 @@ const { TurnUsagePanelMirror } = await import('../dist/adv/session/mirror/TurnUs
 // Node 里没有宿主 style 注入，officialClass() 恒 null ⇒ 断言不到「类名真挂」。
 // 这里只造一个最小假 document（QuestionComposer 一个模块），让这条链在 SSR 里真实生效；
 // 其余模块仍返回 null，与改动前的行为一致。
+// 0.3.0 起宿主注入形态是 <style data-plugin="@deepseek-ai/<pkg>" data-path="src/.../<Module>.module.css">。
 const OFFICIAL_CLS = { customRowYielded: '_qXk2_customRowYielded' }
+const fakeStyle = {
+  getAttribute: (name) => ({
+    'data-plugin': '@deepseek-ai/dsh-client-ui-user-questions',
+    'data-path': 'src/client/QuestionComposer.module.css',
+  })[name] ?? null,
+  textContent: `._qXk2_root{color:red}._qXk2_customRow{color:red}.${OFFICIAL_CLS.customRowYielded}{color:red}`,
+}
 globalThis.document = {
-  querySelectorAll: () => [{
-    dataset: { pluginCss: '@deepseek-ai/dsh-client-ui-user-questions/QuestionComposer.module.css' },
-    textContent: `._qXk2_root{color:red}._qXk2_customRow{color:red}.${OFFICIAL_CLS.customRowYielded}{color:red}`,
-  }],
+  querySelectorAll: (selector) => selector.includes('data-path') ? [fakeStyle] : [],
 }
 
 test('统计弹窗走官方 CSS anchor：trigger 声明锚点，panel 指向同一名字', () => {

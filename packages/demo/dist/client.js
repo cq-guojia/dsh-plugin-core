@@ -59180,7 +59180,7 @@ function parseOfficialCss(css3) {
 var discovered = null;
 var discoveredTagCount = 0;
 function discoverOfficialClasses() {
-  const tags3 = typeof document !== "undefined" ? document.querySelectorAll("style[data-plugin-css]") : null;
+  const tags3 = typeof document !== "undefined" ? document.querySelectorAll("style[data-plugin][data-path], style[data-plugin-css]") : null;
   const count4 = tags3?.length ?? 0;
   if (discovered !== null && count4 === discoveredTagCount)
     return discovered;
@@ -59188,11 +59188,23 @@ function discoverOfficialClasses() {
   if (tags3 !== null) {
     for (let i2 = 0; i2 < tags3.length; i2++) {
       const tag2 = tags3[i2];
-      const id3 = tag2.dataset.pluginCss ?? "";
-      const prefix2 = CSS_PKG_PREFIXES.find((candidate) => id3.startsWith(candidate));
-      if (prefix2 === void 0)
+      const path = tag2.getAttribute("data-path");
+      const oldId = tag2.getAttribute("data-plugin-css");
+      let module2 = null;
+      if (path !== null) {
+        const plugin = tag2.getAttribute("data-plugin") ?? "";
+        const pkg = CSS_PKG_PREFIXES.find((candidate) => plugin.includes(candidate.slice(0, -1)));
+        if (pkg !== void 0) {
+          const base3 = path.slice(path.lastIndexOf("/") + 1);
+          module2 = base3.replace(/\.module\.css$/, "");
+        }
+      } else if (oldId !== null) {
+        const prefix2 = CSS_PKG_PREFIXES.find((candidate) => oldId.startsWith(candidate));
+        if (prefix2 !== void 0)
+          module2 = oldId.slice(prefix2.length).replace(/\.module\.css$/, "");
+      }
+      if (module2 === null)
         continue;
-      const module2 = id3.slice(prefix2.length).replace(/\.module\.css$/, "");
       const parsed = parseOfficialCss(tag2.textContent ?? "");
       if (parsed.size === 0 && (tag2.textContent ?? "").includes(".")) {
         console.warn(`[dsh-plugin-core:session] \u5B98\u65B9\u6A21\u5757 ${module2} \u7C7B\u540D\u89E3\u6790\u4E3A\u7A7A\uFF08\u683C\u5F0F\u53EF\u80FD\u53D8\u4E86\uFF09`);
@@ -61818,7 +61830,6 @@ function GenericCommandCard(props) {
 
 // dist/adv/session/mirror/CommandCard.js
 var import_react72 = require("react");
-var gcc = (semantic) => officialClass("GenericCommandCard", semantic) ?? "";
 function stateOf(outcome) {
   if (outcome === null || outcome === void 0)
     return "running";
@@ -61841,12 +61852,10 @@ function CommandCard(props) {
   const hidden = officialClass("ToolRow", "visuallyHidden") ?? "";
   return (0, import_react72.createElement)(
     "div",
-    { className: gcc("root"), "data-state": state },
+    { "data-state": state },
     // 官方 a11y：running/error 的读屏状态词（visually-hidden，不占可见空间）。
     state === "running" ? (0, import_react72.createElement)("span", { className: hidden }, t4("rowRunning")) : state === "error" ? (0, import_react72.createElement)("span", { className: hidden }, t4("rowFailed")) : null,
     (0, import_react72.createElement)(official_exports.DisclosureRow, {
-      leadingClassName: gcc("leading"),
-      titleClassName: gcc("title"),
       icon: (0, import_react72.createElement)(official_exports.IconApiOutlineRegular, { size: 14 }),
       title,
       running,
@@ -61855,12 +61864,10 @@ function CommandCard(props) {
       expandOnRowClick: true,
       keepContentWhenOpen: true,
       onToggle: toggle,
-      collapsedContent: (0, import_react72.createElement)(import_react72.Fragment, null, (0, import_react72.createElement)("span", { className: gcc("separator"), "aria-hidden": true }), (0, import_react72.createElement)("span", {
-        className: gcc("summary"),
+      collapsedContent: (0, import_react72.createElement)(import_react72.Fragment, null, (0, import_react72.createElement)("span", { "aria-hidden": true }), (0, import_react72.createElement)("span", {
         "data-error": state === "error" || void 0
       }, (0, import_react72.createElement)(official_exports.TextShimmer, { active: running }, summary))),
       children: open && body !== null ? (0, import_react72.createElement)("div", {
-        className: gcc("body"),
         "data-error": state === "error" || void 0
       }, body) : void 0
     })
@@ -62096,13 +62103,18 @@ function CompactionItemMirror(props) {
     onClick: () => {
       setExpanded((value) => !value);
     }
-  }, (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionLeading") ?? "", "aria-hidden": true }, (0, import_react75.createElement)("span", {
-    className: officialClass("MessageItem", "compactionContextIcon") ?? "",
-    "data-compaction-icon": "context"
-  }, (0, import_react75.createElement)(official_exports.IconApiOutlineRegular, {})), (0, import_react75.createElement)("span", {
-    className: officialClass("MessageItem", "compactionDisclosureIcon") ?? "",
-    "data-compaction-disclosure": open ? "expanded" : "collapsed"
-  }, open ? (0, import_react75.createElement)(official_exports.IconChevronDownOutlineRegular, {}) : (0, import_react75.createElement)(official_exports.IconChevronRightOutlineRegular, {}))), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionTitle") ?? "" }, node.title ?? t4("compactionTitle")), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionSep") ?? "", "aria-hidden": true }), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionSummary") ?? "" }, summary)), open && summaryText !== null ? (0, import_react75.createElement)("div", { className: officialClass("MessageItem", "compactionBody") ?? "" }, (0, import_react75.createElement)(official_exports.MarkdownText, { text: summaryText, labels: markdownLabels() })) : null);
+  }, (0, import_react75.createElement)(
+    "span",
+    { className: officialClass("MessageItem", "compactionLeading") ?? "", "aria-hidden": true },
+    (0, import_react75.createElement)("span", {
+      className: officialClass("MessageItem", "compactionContextIcon") ?? "",
+      "data-compaction-icon": "context"
+    }, (0, import_react75.createElement)(official_exports.IconApiOutlineRegular, {})),
+    // 0.3.0 官方把 compactionDisclosureIcon 改名/搬走，此类名恒取不到；删空挂，保留 data 钩子。
+    (0, import_react75.createElement)("span", {
+      "data-compaction-disclosure": open ? "expanded" : "collapsed"
+    }, open ? (0, import_react75.createElement)(official_exports.IconChevronDownOutlineRegular, {}) : (0, import_react75.createElement)(official_exports.IconChevronRightOutlineRegular, {}))
+  ), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionTitle") ?? "" }, node.title ?? t4("compactionTitle")), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionSep") ?? "", "aria-hidden": true }), (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "compactionSummary") ?? "" }, summary)), open && summaryText !== null ? (0, import_react75.createElement)("div", {}, (0, import_react75.createElement)(official_exports.MarkdownText, { text: summaryText, labels: markdownLabels() })) : null);
 }
 function retrySeconds(milliseconds) {
   return Math.max(1, Math.ceil(milliseconds / 1e3));
@@ -62148,13 +62160,18 @@ function ModelRetryItemMirror(props) {
   const label = active ? t4("retryActive") : node.retryState === "cancelled" ? t4("retryCancelled") : node.retryState === "started" ? t4("retryStarted") : t4("retryScheduled");
   const seconds = active ? remainingSeconds : scheduledSeconds;
   const failure2 = node.failure;
-  return (0, import_react75.createElement)("details", {
-    className: officialClass("MessageItem", "retryRow") ?? "",
-    "data-active": active || void 0
-  }, (0, import_react75.createElement)("summary", { className: officialClass("MessageItem", "retrySummary") ?? "" }, (0, import_react75.createElement)("span", {
-    className: officialClass("MessageItem", "retryText") ?? "",
-    role: "status"
-  }, (0, import_react75.createElement)(official_exports.TextShimmer, { active }, t4("retryStatus", { label, retry: node.retry ?? 0, maximum, seconds })))), (0, import_react75.createElement)("div", { className: officialClass("MessageItem", "retryDetails") ?? "" }, (0, import_react75.createElement)("div", null, (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "retryDetailLabel") ?? "" }, t4("retryDelay")), t4("durationMilliseconds", { milliseconds: Math.round(delayMs) })), (0, import_react75.createElement)("div", null, (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "retryDetailLabel") ?? "" }, t4("retryFailure")), failureMessage(failure2?.message, failure2?.code, t4))));
+  return (0, import_react75.createElement)(
+    "details",
+    {
+      className: officialClass("MessageItem", "retryRow") ?? "",
+      "data-active": active || void 0
+    },
+    // 0.3.0 官方 retry 行改 DisclosureRow、retrySummary/retryText 语义已删；恒取不到的空类名去掉。
+    (0, import_react75.createElement)("summary", {}, (0, import_react75.createElement)("span", {
+      role: "status"
+    }, (0, import_react75.createElement)(official_exports.TextShimmer, { active }, t4("retryStatus", { label, retry: node.retry ?? 0, maximum, seconds })))),
+    (0, import_react75.createElement)("div", { className: officialClass("MessageItem", "retryDetails") ?? "" }, (0, import_react75.createElement)("div", null, (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "retryDetailLabel") ?? "" }, t4("retryDelay")), t4("durationMilliseconds", { milliseconds: Math.round(delayMs) })), (0, import_react75.createElement)("div", null, (0, import_react75.createElement)("span", { className: officialClass("MessageItem", "retryDetailLabel") ?? "" }, t4("retryFailure")), failureMessage(failure2?.message, failure2?.code, t4)))
+  );
 }
 function TurnErrorItemMirror(props) {
   const { node, t: t4 } = props;
@@ -62223,9 +62240,7 @@ function BashRowMirror(props) {
   const open = expanded && expandable;
   const status = rowState === "preparing" ? t4("rowPreparing") : rowState === "running" ? t4("rowRunning") : rowState === "error" ? t4("rowFailed") : rowState === "stopped" ? t4("rowStopped") : null;
   const summaryClassName = `${officialClass("bash-sample", "summary") ?? ""}${exitLabel === null && rowState === "error" ? ` ${officialClass("bash-sample", "errorSummary") ?? ""}` : ""}${exitLabel === null && rowState === "stopped" ? ` ${officialClass("bash-sample", "stoppedSummary") ?? ""}` : ""}`;
-  const leading = open ? (0, import_react76.createElement)(official_exports.IconChevronUpOutlineRegular, { className: officialClass("bash-sample", "chevron") ?? "" }) : expandable ? (0, import_react76.createElement)(import_react76.Fragment, null, (0, import_react76.createElement)("span", { className: officialClass("bash-sample", "iconIdle") ?? "" }, BASH_ICON), (0, import_react76.createElement)(official_exports.IconChevronDownOutlineRegular, {
-    className: `${officialClass("bash-sample", "chevron") ?? ""} ${officialClass("bash-sample", "chevronHover") ?? ""}`
-  })) : BASH_ICON;
+  const leading = open ? (0, import_react76.createElement)(official_exports.IconChevronUpOutlineRegular, {}) : expandable ? (0, import_react76.createElement)(import_react76.Fragment, null, (0, import_react76.createElement)("span", {}, BASH_ICON), (0, import_react76.createElement)(official_exports.IconChevronDownOutlineRegular, {})) : BASH_ICON;
   const toggleFromKeyboard = (event) => {
     if (!expandable || event.key !== "Enter" && event.key !== " ")
       return;
@@ -62233,7 +62248,6 @@ function BashRowMirror(props) {
     setExpanded((value) => !value);
   };
   return (0, import_react76.createElement)("div", { className: officialClass("bash-sample", "card") ?? "" }, (0, import_react76.createElement)("div", {
-    className: officialClass("bash-sample", "root") ?? "",
     "data-sample": "bash",
     "data-variant": "bash",
     "data-state": rowState,
@@ -62245,7 +62259,7 @@ function BashRowMirror(props) {
       setExpanded((value) => !value);
     } : void 0,
     onKeyDown: expandable ? toggleFromKeyboard : void 0
-  }, (0, import_react76.createElement)("span", { className: officialClass("bash-sample", "leading") ?? "" }, leading), status !== null ? (0, import_react76.createElement)("span", { className: officialClass("bash-sample", "visuallyHidden") ?? "" }, status) : null, (0, import_react76.createElement)(official_exports.TextShimmer, { active: running }, (0, import_react76.createElement)(official_exports.TextShimmer, { className: officialClass("bash-sample", "title") ?? "" }, t4(titleKey)), (0, import_react76.createElement)("span", {
+  }, (0, import_react76.createElement)("span", {}, leading), status !== null ? (0, import_react76.createElement)("span", { className: officialClass("bash-sample", "visuallyHidden") ?? "" }, status) : null, (0, import_react76.createElement)(official_exports.TextShimmer, { active: running }, (0, import_react76.createElement)(official_exports.TextShimmer, {}, t4(titleKey)), (0, import_react76.createElement)("span", {
     className: officialClass("bash-sample", "sep") ?? "",
     "data-shimmer-decoration": true,
     "aria-hidden": true
@@ -62330,20 +62344,25 @@ function ApprovalPanelMirror(props) {
     tabIndex: 0,
     role: "group",
     "aria-label": t4("approvalDetailAria")
-  }, subject === void 0 ? null : (0, import_react77.createElement)("div", { className: cls("subject") }, subject.icon === void 0 ? null : (0, import_react77.createElement)("img", { src: subject.icon, alt: "", width: 40, height: 40, draggable: false }), (0, import_react77.createElement)("strong", null, subject.name)), (0, import_react77.createElement)("div", { className: cls("heading") }, (0, import_react77.createElement)("div", { className: cls("headline") }, headline(approval, t4, resolveReason))), description === void 0 ? null : (0, import_react77.createElement)("p", { className: cls("description") }, description), command2 === void 0 ? null : (0, import_react77.createElement)("div", { className: cls("command") }, command2)), (0, import_react77.createElement)("div", { className: cls("actionRow") }, (0, import_react77.createElement)(official_exports.Button, {
-    variant: "outline",
-    className: cls("reject"),
-    disabled: answered,
-    onClick: () => {
-      answer("rejected");
-    }
-  }, t4("approvalReject")), (0, import_react77.createElement)(official_exports.Button, {
-    variant: "primary",
-    disabled: answered,
-    onClick: () => {
-      answer("allowed-once");
-    }
-  }, t4("approvalAllowOnce")))));
+  }, subject === void 0 ? null : (0, import_react77.createElement)("div", { className: cls("subject") }, subject.icon === void 0 ? null : (0, import_react77.createElement)("img", { src: subject.icon, alt: "", width: 40, height: 40, draggable: false }), (0, import_react77.createElement)("strong", null, subject.name)), (0, import_react77.createElement)("div", { className: cls("heading") }, (0, import_react77.createElement)("div", { className: cls("headline") }, headline(approval, t4, resolveReason))), description === void 0 ? null : (0, import_react77.createElement)("p", { className: cls("description") }, description), command2 === void 0 ? null : (0, import_react77.createElement)("div", { className: cls("command") }, command2)), (0, import_react77.createElement)(
+    "div",
+    { className: cls("actionRow") },
+    // 0.3.0 官方 actionRow 内无条件包一层 actions（flex/gap8/margin-left:auto）。
+    (0, import_react77.createElement)("div", { className: cls("actions") }, (0, import_react77.createElement)(official_exports.Button, {
+      variant: "outline",
+      className: cls("reject"),
+      disabled: answered,
+      onClick: () => {
+        answer("rejected");
+      }
+    }, t4("approvalReject")), (0, import_react77.createElement)(official_exports.Button, {
+      variant: "primary",
+      disabled: answered,
+      onClick: () => {
+        answer("allowed-once");
+      }
+    }, t4("approvalAllowOnce")))
+  )));
 }
 
 // dist/adv/session/pending-questions.js
@@ -62521,7 +62540,12 @@ function questionPanelWiring(live) {
   };
 }
 function openLiveQuestion(uiSession, sessionId, options = {}) {
-  const status = uiSession?.sessionStatus;
+  let status;
+  try {
+    status = uiSession?.sessionStatus;
+  } catch (err) {
+    return capabilityInvalid("uiSession.sessionStatus getter threw (missing uiSession.sessionStatus in inject)", { error: errText(err) });
+  }
   if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function") {
     return capabilityAbsent("uiSession.sessionStatus has no getSnapshot/subscribe surface");
   }
@@ -63002,7 +63026,7 @@ function SkillRowMirror(props) {
   const [expanded, setExpanded] = (0, import_react80.useState)(false);
   const state = !settled ? phase === "preparing" ? "preparing" : "running" : interrupted ? "stopped" : isError ? "error" : "ok";
   if (state === "preparing") {
-    return (0, import_react80.createElement)("div", { className: cls3("card"), "data-tool": "skill", "data-state": "preparing" }, (0, import_react80.createElement)("div", { className: cls3("row") }, (0, import_react80.createElement)("span", { className: cls3("leading") }, (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 })), (0, import_react80.createElement)("span", { className: cls3("visuallyHidden") }, t4("skillRowPreparing")), (0, import_react80.createElement)(official_exports.TextShimmer, { active: true, className: cls3("title") }, t4("skillRowTitle"))));
+    return (0, import_react80.createElement)("div", { className: cls3("card"), "data-tool": "skill", "data-state": "preparing" }, (0, import_react80.createElement)("div", {}, (0, import_react80.createElement)("span", {}, (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 })), (0, import_react80.createElement)("span", { className: cls3("visuallyHidden") }, t4("skillRowPreparing")), (0, import_react80.createElement)(official_exports.TextShimmer, { active: true }, t4("skillRowTitle"))));
   }
   const running = state === "running";
   const errorSummary = state === "error" && output !== "" ? firstLine3(output) : null;
@@ -63010,9 +63034,7 @@ function SkillRowMirror(props) {
   const expandable = output !== "";
   const open = expanded && expandable;
   const status = state === "running" ? t4("skillRowRunning") : state === "error" ? t4("skillRowFailed") : null;
-  const leading = open ? (0, import_react80.createElement)(official_exports.IconChevronDownOutlineRegular, { className: cls3("chevron") }) : expandable ? (0, import_react80.createElement)(import_react80.Fragment, null, (0, import_react80.createElement)("span", { className: cls3("iconIdle") }, (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 })), (0, import_react80.createElement)(official_exports.IconChevronDownOutlineRegular, {
-    className: `${cls3("chevron")} ${cls3("chevronHover")}`
-  })) : (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 });
+  const leading = open ? (0, import_react80.createElement)(official_exports.IconChevronDownOutlineRegular, {}) : expandable ? (0, import_react80.createElement)(import_react80.Fragment, null, (0, import_react80.createElement)("span", {}, (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 })), (0, import_react80.createElement)(official_exports.IconChevronDownOutlineRegular, {})) : (0, import_react80.createElement)(official_exports.IconSkillOutlineRegular, { size: 14 });
   const summaryClassName = `${cls3("summary")}${state === "error" ? ` ${cls3("errorSummary")}` : ""}${state === "stopped" ? ` ${cls3("stoppedSummary")}` : ""}`;
   const toggleFromKeyboard = (event) => {
     if (!expandable || event.key !== "Enter" && event.key !== " ")
@@ -63021,7 +63043,6 @@ function SkillRowMirror(props) {
     setExpanded((value) => !value);
   };
   return (0, import_react80.createElement)("div", { className: cls3("card"), "data-tool": "skill", "data-state": state }, (0, import_react80.createElement)("div", {
-    className: cls3("row"),
     "data-expandable": expandable || void 0,
     role: expandable ? "button" : void 0,
     tabIndex: expandable ? 0 : void 0,
@@ -63030,7 +63051,7 @@ function SkillRowMirror(props) {
       setExpanded((value) => !value);
     } : void 0,
     onKeyDown: expandable ? toggleFromKeyboard : void 0
-  }, (0, import_react80.createElement)("span", { className: cls3("leading") }, leading), status !== null ? (0, import_react80.createElement)("span", { className: cls3("visuallyHidden") }, status) : null, (0, import_react80.createElement)(official_exports.TextShimmer, { active: running }, (0, import_react80.createElement)("span", { className: cls3("title") }, (0, import_react80.createElement)(official_exports.TextShimmer, null, t4("skillRowTitle"))), (0, import_react80.createElement)("span", {
+  }, (0, import_react80.createElement)("span", {}, leading), status !== null ? (0, import_react80.createElement)("span", { className: cls3("visuallyHidden") }, status) : null, (0, import_react80.createElement)(official_exports.TextShimmer, { active: running }, (0, import_react80.createElement)("span", {}, (0, import_react80.createElement)(official_exports.TextShimmer, null, t4("skillRowTitle"))), (0, import_react80.createElement)("span", {
     className: cls3("separator"),
     "data-shimmer-decoration": true,
     "aria-hidden": true
@@ -65556,7 +65577,12 @@ function shapeOf(value) {
   return { type: Array.isArray(value) ? "array" : typeof value, keys: Object.keys(record).slice(0, 12), hasGet: typeof record.get === "function" };
 }
 function openPendingApproval(uiSession, sessionId, options = {}) {
-  const status = uiSession?.sessionStatus;
+  let status;
+  try {
+    status = uiSession?.sessionStatus;
+  } catch (err) {
+    return capabilityInvalid("uiSession.sessionStatus getter threw (missing uiSession.sessionStatus in inject)", { error: errorText(err) });
+  }
   if (status === void 0 || typeof status.getSnapshot !== "function" || typeof status.subscribe !== "function") {
     return capabilityAbsent("uiSession.sessionStatus has no getSnapshot/subscribe surface");
   }
@@ -65676,8 +65702,9 @@ function openSessionView(request) {
     const retainFn = S0.retain;
     if (typeof retainFn === "function") {
       try {
-        retainedRef = retainFn.call(S0, id3, { source: retainSource });
-        log("info", `sessions.retain(${id3}, { source: '${retainSource}' }) \u6210\u529F\uFF1Ascope \u5DF2\u7269\u5316`);
+        const retainOptions = { source: retainSource, facets: { conversation: true } };
+        retainedRef = retainFn.call(S0, id3, retainOptions);
+        log("info", `sessions.retain(${id3}, { source: '${retainSource}', facets: { conversation: true } }) \u6210\u529F\uFF1Ascope \u5DF2\u7269\u5316 + \u4F1A\u8BDD\u6D41\u5DF2\u8BA2\u9605`);
       } catch (err) {
         log("warn", `sessions.retain(${id3}) \u629B\u9519\uFF08\u672A\u77E5\u4F1A\u8BDD\uFF1F\uFF09`, err);
       }
@@ -65744,14 +65771,27 @@ function openSessionView(request) {
   const reportRuntime = (scope) => (reason, observed) => {
     diagnose({ scope, level: "warn", code: "runtime-invalid", sessionId: id3, detail: { reason, observed } });
   };
+  let statusFace;
+  try {
+    statusFace = uiSession?.sessionStatus;
+  } catch (err) {
+    diagnose({
+      scope: "approval",
+      level: "warn",
+      code: "capability-invalid",
+      sessionId: id3,
+      detail: { reason: "uiSession.sessionStatus getter threw (missing uiSession.sessionStatus in inject?)", error: err instanceof Error ? err.message : String(err) }
+    });
+  }
   let statusSubscribe;
-  if (typeof uiSession?.sessionStatus?.subscribe === "function") {
+  if (statusFace !== void 0 && typeof statusFace.subscribe === "function") {
+    const face = statusFace;
     const listeners = /* @__PURE__ */ new Set();
     let unsubscribe = null;
     statusSubscribe = (listener) => {
       listeners.add(listener);
       if (listeners.size === 1) {
-        unsubscribe = uiSession.sessionStatus.subscribe(() => {
+        unsubscribe = face.subscribe(() => {
           for (const fn of [...listeners])
             fn();
         });
@@ -65939,7 +65979,7 @@ function connectRealSessions(ctx) {
     pull();
     list.subscribe(pull);
   });
-  ctx.inject(["uiSession"], (sub) => {
+  ctx.inject(["uiSession", "uiSession.sessionStatus"], (sub) => {
     const uiSession = sub.uiSession;
     if (uiSession !== void 0 && uiSession !== null) uiSessionService = uiSession;
   });
@@ -77370,9 +77410,9 @@ function ReferencePage() {
           "tbody",
           null,
           [
-            [t3("buildCore"), `v${"0.47.0"}`],
-            [t3("buildDemo"), `v${"0.47.0"}`],
-            [t3("buildStamp"), "261210-173831-954"]
+            [t3("buildCore"), `v${"0.48.0"}`],
+            [t3("buildDemo"), `v${"0.48.0"}`],
+            [t3("buildStamp"), "261214-091512-913"]
           ].map(
             ([label, value]) => (0, import_react110.createElement)(
               "tr",
@@ -77687,9 +77727,9 @@ function DemoPage() {
               lineHeight: "14px"
             }
           },
-          (0, import_react112.createElement)("span", null, `core v${"0.47.0"}`),
-          (0, import_react112.createElement)("span", null, `demo v${"0.47.0"}`),
-          (0, import_react112.createElement)("span", { style: { marginTop: "4px", fontSize: "9px" } }, "261210-173831-954")
+          (0, import_react112.createElement)("span", null, `core v${"0.48.0"}`),
+          (0, import_react112.createElement)("span", null, `demo v${"0.48.0"}`),
+          (0, import_react112.createElement)("span", { style: { marginTop: "4px", fontSize: "9px" } }, "261214-091512-913")
         )
       )
     ),

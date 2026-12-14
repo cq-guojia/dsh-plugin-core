@@ -120,14 +120,15 @@ export function BashRowMirror(props: {
   const summaryClassName = `${officialClass('bash-sample', 'summary') ?? ''}${
     exitLabel === null && rowState === 'error' ? ` ${officialClass('bash-sample', 'errorSummary') ?? ''}` : ''
   }${exitLabel === null && rowState === 'stopped' ? ` ${officialClass('bash-sample', 'stoppedSummary') ?? ''}` : ''}`
+  // 0.3.0：折叠行 header 已搬进 primitives DisclosureRow，bash-sample.module.css 无
+  // chevron/iconIdle/chevronHover 语义；官方箭头由原语内部提供。本仓保留手写 header 结构，
+  // 删掉这些恒取不到的空类名（officialClass 返回 null→''），视觉零变化。
   const leading = open
-    ? h(IconChevronUpOutlineRegular, { className: officialClass('bash-sample', 'chevron') ?? '' })
+    ? h(IconChevronUpOutlineRegular, {})
     : expandable
       ? h(Fragment, null,
-          h('span', { className: officialClass('bash-sample', 'iconIdle') ?? '' }, BASH_ICON),
-          h(IconChevronDownOutlineRegular, {
-            className: `${officialClass('bash-sample', 'chevron') ?? ''} ${officialClass('bash-sample', 'chevronHover') ?? ''}`,
-          }))
+          h('span', {}, BASH_ICON),
+          h(IconChevronDownOutlineRegular, {}))
       : BASH_ICON
   const toggleFromKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     if (!expandable || (event.key !== 'Enter' && event.key !== ' ')) return
@@ -136,7 +137,6 @@ export function BashRowMirror(props: {
   }
   return h('div', { className: officialClass('bash-sample', 'card') ?? '' },
     h('div', {
-      className: officialClass('bash-sample', 'root') ?? '',
       'data-sample': 'bash',
       'data-variant': 'bash',
       'data-state': rowState,
@@ -147,12 +147,12 @@ export function BashRowMirror(props: {
       onClick: expandable ? () => { setExpanded(value => !value) } : undefined,
       onKeyDown: expandable ? toggleFromKeyboard : undefined,
     },
-      h('span', { className: officialClass('bash-sample', 'leading') ?? '' }, leading),
+      h('span', {}, leading),
       status !== null
         ? h('span', { className: officialClass('bash-sample', 'visuallyHidden') ?? '' }, status)
         : null,
       h(TextShimmer, { active: running },
-        h(TextShimmer, { className: officialClass('bash-sample', 'title') ?? '' }, t(titleKey)),
+        h(TextShimmer, {}, t(titleKey)),
         h('span', {
           className: officialClass('bash-sample', 'sep') ?? '',
           'data-shimmer-decoration': true,

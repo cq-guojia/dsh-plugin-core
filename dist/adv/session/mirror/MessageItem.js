@@ -115,11 +115,12 @@ export function CompactionItemMirror(props) {
     }, h('span', { className: officialClass('MessageItem', 'compactionLeading') ?? '', 'aria-hidden': true }, h('span', {
         className: officialClass('MessageItem', 'compactionContextIcon') ?? '',
         'data-compaction-icon': 'context',
-    }, h(IconApiOutlineRegular, {})), h('span', {
-        className: officialClass('MessageItem', 'compactionDisclosureIcon') ?? '',
+    }, h(IconApiOutlineRegular, {})), 
+    // 0.3.0 官方把 compactionDisclosureIcon 改名/搬走，此类名恒取不到；删空挂，保留 data 钩子。
+    h('span', {
         'data-compaction-disclosure': open ? 'expanded' : 'collapsed',
     }, open ? h(IconChevronDownOutlineRegular, {}) : h(IconChevronRightOutlineRegular, {}))), h('span', { className: officialClass('MessageItem', 'compactionTitle') ?? '' }, node.title ?? t('compactionTitle')), h('span', { className: officialClass('MessageItem', 'compactionSep') ?? '', 'aria-hidden': true }), h('span', { className: officialClass('MessageItem', 'compactionSummary') ?? '' }, summary)), open && summaryText !== null
-        ? h('div', { className: officialClass('MessageItem', 'compactionBody') ?? '' }, h(MarkdownText, { text: summaryText, labels: markdownLabels() }))
+        ? h('div', {}, h(MarkdownText, { text: summaryText, labels: markdownLabels() }))
         : null);
 }
 /** 官方 retrySeconds（lib/client.js:1215）：下限 1 秒。 */
@@ -187,8 +188,9 @@ export function ModelRetryItemMirror(props) {
     return h('details', {
         className: officialClass('MessageItem', 'retryRow') ?? '',
         'data-active': active || undefined,
-    }, h('summary', { className: officialClass('MessageItem', 'retrySummary') ?? '' }, h('span', {
-        className: officialClass('MessageItem', 'retryText') ?? '',
+    }, 
+    // 0.3.0 官方 retry 行改 DisclosureRow、retrySummary/retryText 语义已删；恒取不到的空类名去掉。
+    h('summary', {}, h('span', {
         role: 'status',
     }, h(TextShimmer, { active }, t('retryStatus', { label, retry: node.retry ?? 0, maximum, seconds })))), h('div', { className: officialClass('MessageItem', 'retryDetails') ?? '' }, h('div', null, h('span', { className: officialClass('MessageItem', 'retryDetailLabel') ?? '' }, t('retryDelay')), t('durationMilliseconds', { milliseconds: Math.round(delayMs) })), h('div', null, h('span', { className: officialClass('MessageItem', 'retryDetailLabel') ?? '' }, t('retryFailure')), failureMessage(failure?.message, failure?.code, t))));
 }

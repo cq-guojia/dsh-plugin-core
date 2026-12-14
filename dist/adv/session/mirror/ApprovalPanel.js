@@ -76,7 +76,9 @@ export function ApprovalPanelMirror(props) {
         ? null
         : h('div', { className: cls('subject') }, subject.icon === undefined
             ? null
-            : h('img', { src: subject.icon, alt: '', width: 40, height: 40, draggable: false }), h('strong', null, subject.name)), h('div', { className: cls('heading') }, h('div', { className: cls('headline') }, headline(approval, t, resolveReason))), description === undefined ? null : h('p', { className: cls('description') }, description), command === undefined ? null : h('div', { className: cls('command') }, command)), h('div', { className: cls('actionRow') }, h(Button, {
+            : h('img', { src: subject.icon, alt: '', width: 40, height: 40, draggable: false }), h('strong', null, subject.name)), h('div', { className: cls('heading') }, h('div', { className: cls('headline') }, headline(approval, t, resolveReason))), description === undefined ? null : h('p', { className: cls('description') }, description), command === undefined ? null : h('div', { className: cls('command') }, command)), h('div', { className: cls('actionRow') }, 
+    // 0.3.0 官方 actionRow 内无条件包一层 actions（flex/gap8/margin-left:auto）。
+    h('div', { className: cls('actions') }, h(Button, {
         variant: 'outline',
         className: cls('reject'),
         disabled: answered,
@@ -85,6 +87,6 @@ export function ApprovalPanelMirror(props) {
         variant: 'primary',
         disabled: answered,
         onClick: () => { answer('allowed-once'); },
-    }, t('approvalAllowOnce')))));
+    }, t('approvalAllowOnce'))))));
 }
 //# sourceMappingURL=ApprovalPanel.js.map

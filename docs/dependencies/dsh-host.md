@@ -3,9 +3,9 @@
 真源在**本仓库之外**的已核实行为。带来源与适用版本；宿主升级后要复核这里。
 
 **用途**：记录本仓用到的 DSH 宿主与官方包行为，供改底座时查证，避免运行时试探猜 API。
-**适用版本**：宿主 `0.2.1-rc.5`、`0.2.2-rc.1`、`0.2.2-rc.3` 三线；各节「版本：」行标注了该结论对应的解包版本，§19 为 rc.3。
+**适用版本**：宿主 `0.2.1-rc.5`、`0.2.2-rc.1`、`0.2.2-rc.3`、`0.3.0-rc.1` 四线；各节「版本：」行标注了该结论对应的解包版本，§19–§20 为 rc.3，§21 为 0.3.0-rc.1。旧版的 CSS 注入形态结论见 §5/§19，0.3.0 起已换代，以 §21 为准。
 **版本真源**：`npm view @deepseek-ai/<包> dist-tags` 只用来找「有哪些候选版本」，取包一律用与宿主同号的具体号（`latest` 常年停在旧版，不跟它走），再 `npm pack` 解包读 `lib/*.js`。
-**复核日期**：2026-11-14（§19 最近一次解包核实）；宿主升级后按各节来源重新核对。
+**复核日期**：2026-12-13（§21 最近一次解包核实）；宿主升级后按各节来源重新核对。
 
 ## 1. 客户端产物形态
 
@@ -502,6 +502,22 @@
 
 处置（本仓）：`tools/host-upgrade-diff/scripts/diff.mjs` 新增 `--contract`（从官方 `src/` 生成入库基线 `baseline.json`，含 `pending` / `usedModules` / `unusedModules`）、逐条判定真源 `contract-decisions.json`（每条附官方 `文件:行号@版本` 证据）、`--contract-check` 与 `--self-check`（均挂 `package.json` 的 `pretest`：版本漂移 / 基线被清空 / 类面误收 / 注释误判 / 模块漏抽 / `aligned` 未落地 / 不适用却挂类，任一即退出码 1）。A 类 9 条按官方原文落地：`ApprovalPanel` 的 heading 层与 subject / description / withSubject 可选分支、`QuestionComposer.customRowYielded`、`ToolRow` 的 `patchInput` → `patchSummary` 等价复刻与 fileLinks / fileTargetLink（含 move / delete / 成功结算条件 / shimmer 标记）、`ChatView` 的 older 五态叠放与 `historyHidden`、`TurnTriggerNodeView` 的 continuation compact 早返回；官方文案 5 个新增 key 中英逐字对齐 `ui-chat/locale.ts`。运行时仍直接用官方数据服务 / primitives / 宿主注入 CSS，结构层按官方 `src/` 原文 1:1 复刻。宿主右键菜单通道以可选 `fileTargetContextMenuProps` 透传（调用方不传则不展开，不伪造）；仅 `scroll.historyEdgeRef` 滚动锚点因只读预览无对应 controller 按 `shortcut:` 标注未移植。契约闸的包清单锚按名断言：基线 `packages` 必须含 `CSS_PKG_PREFIXES` 的 8 个注入包，不再数总数 —— 旧实现「条数 ≥ 13」在凑够条数但缺注入包时同样放行，runbook 与脚本 12 / 13 两套数字就是这样漂出来的；取包清单（`runbook.md` 的 `PKGS`）固定为本轮这 13 个，数量由步骤 2 按 `PKGS` 词数自动核对，不再两处手写数字。`slots` 不进类面、也不出 CSS / TSX（产物只有 `src/*.ts` 与 `lib/index.js`），漏取契约闸不拦，取它是为 `SlotRegistry.renderSlot` 这条事实留证据，并让基线包清单与取包清单同号。
 
+## 21. 宿主 0.3.0-rc.1：CSS 注入换代 + 会话预览契约适配（2026-12-13 解包核实）
+
+解包版本：13 个 `@deepseek-ai/dsh-client-ui-*` 包（含 `slots`）全部 `0.3.0-rc.1`（`dist-tags.next` 指向 rc.1，`latest` 仍停在 `0.1.2-alpha.2`）。本节涵盖三块：① CSS 注入换代（meta().stylesheets）与类名发现改扫 `data-plugin`/`data-path`；② `uiSession.sessionStatus` 子服务的 inject 声明（防点开崩槽）；③ `conversation` retain facet（防点开后空内容）。后两块是 ① 静态适配落地后真机才暴露的运行时契约，一并归档于此。
+
+| 事实 | 证据 |
+|---|---|
+| 官方包不再自己插 `<style data-plugin-css>`：13 包 `lib/*.js` 里 `data-plugin-css` / `pluginCss` 出现次数全部为 0（§5/§19 的旧注入形态在 0.3.0 已不存在） | 13 包 `lib/client.js` 全文 grep |
+| 11 个包改为在模块 factory 返回值暴露 `meta:()=>({stylesheets:{"src/client/chat/ChatView.module.css":{text:context=>\`带 hash 类名的 css\`},…}})`，CSS 文本仍是 `<构建哈希>_<语义名>`；`text(context)` 的 context 只供 `context.asset(...)` 填 `url()`，不参与 selector 计算 | `dsh-client-ui-chat@0.3.0-rc.1` `lib/client.js:1`（meta 声明 + ChatView mask 的 context.asset 拼接）；11 包 meta 计数 |
+| 宿主 renderer 的 DocumentStyles 消费 `record.meta().stylesheets`，`descriptor.text({asset})` 求值后注入 `<style>`，写 `data-plugin=<owner 包名>` + `data-path=<stylesheets key>` + `textContent=css`；`isolation.style` 为真时用 `@scope ([data-plugin=…]) to (…)` 包裹 | `dsh-client-ui-renderer@0.3.0-rc.1` `lib/client.js:1` 的 `installStylesheet` / `setAttribute('data-plugin'…)` / `setAttribute('data-path'…)`、README「Activation and mount」；CSS **仍落 DOM**，故「扫 DOM 文本发现类名」路线（C′）成立 |
+| 类名 hash 是包构建期固化字面量、非运行时按 context 计算 | `lib/client.js` 的 `*_module_css_default` 静态映射（如 `"frame":\`EvIC1a_frame\``）与 CSS 文本一致；CSS 文本无 `${…}_semantic` 动态拼接 |
+| 官方会话 UI 复用开放度未变：13 包无 css/class/style 读取类导出，chat client 半区只导出 `apply`/`inject`/`isRunningTool`/`isSettledTool`；会话组件仍走 slot，不导出可复用视图组件 | 各包 `lib/client.js` 的 `exports.*`；与 §8 长期结论一致 |
+| `uiSession.sessionStatus` 是**独立 Cordis 子服务**（ui-session-status `lib/client.js` `super(ctx,'uiSession.sessionStatus')`，`exports.inject` 含 `'uiSession'`）；读它的 client 插件必须在**同一个 inject 纤维**里同时声明 `'uiSession'` 与 `'uiSession.sessionStatus'`，否则 Cordis 在属性 getter 上抛 `cannot get property "uiSession.sessionStatus" without inject`（点开真实会话预览直接崩槽） | ui-session-status@0.3.0-rc.1 `lib/client.js:1`、`README.md`「Use this package」；`@deepseek-ai/cordis@4.1.0` `src/reflect.ts:152/172` 的 getter 闸 |
+| 0.3.0 起 `uiConversation` 的 `BoundConversation` 只在**有 Session 引用持有 `conversation` retain facet** 时才跟随 eventSource：`retainedConversation()` 读 `retainInfo(id).retainedFacets.conversation > 0`，否则 assembler 不喂事件、`target('chat')` 空流（弹窗显示「该会话暂无内容」）。旧版 `retain(id,{source})` 无 facet ⇒ 空；须 `retain(id,{source,facets:{conversation:true}})` | ui-conversation@0.3.0-rc.1 `lib/client.js` `retainedConversation()` / `follow()` / `start()`、`README.md:39`「declares the conversation retain facet」；api-session-controller@0.3.0-rc.1 `lib/client.js` `heldFacets()` / `retain()`、`README.md:88/90`。0.2.x `retain` 只解构 `{source,signal}`，忽略额外 `facets` ⇒ 兼容 |
+
+处置（本仓）：`src/adv/session/official-classes.ts` 的 `discoverOfficialClasses()` 发现层改扫 `style[data-plugin][data-path]`（按 `data-path` basename 取模块名、`data-plugin` 按 `CSS_PKG_PREFIXES` 包名过滤），保留旧 `data-plugin-css` 兼容；`ALIGNED_HOST_VERSION` 升 `0.3.0-rc.1`。运行时不 import 任何官方包（守 `dependency-guards` 白名单）、不读 meta、不固化 hash —— 类名继续自动跟随宿主。**不写自绘兜底**口径不变（§8）。升级工具 `diff.mjs` 的解析器同步支持新旧两形态：新增 `parseStylesheets`（抽 meta 的 `{path, expr}`）、gate ③ 认两形态、gate ④ 把 sheets 纳入求值/语义名、`evalCssExpr` 加 `context.asset`、漂移判据允许「本仓挂了官方已删模块」（used-only，由 contractReport 报）、`--contract` 基线刷到 0.3.0-rc.1。0.3.0 官方 src 语义面变化逐条判定：删掉官方已彻底移除的 `GenericCommandCard` 模块类名（改走 CommandStatusRow + DisclosureRow 原语）、SkillRow/bash-sample 折叠行 header 搬进 primitives DisclosureRow（删空挂类名）、compaction/retry 旧语义改名/删（neutral 视觉零变化）；新增 `ApprovalPanel.actions` 按原文补 wrapper；`inheritedHistory*`/`retry*`/`asideSlot`/`sectionNotice` 等按只读预览无 DOM 座位判 `notApplicable`。另修真机「点开会话预览崩槽」：demo 的 `packages/demo/src/real-sessions.ts` inject 从 `['uiSession']` 补成 `['uiSession','uiSession.sessionStatus']`（同一纤维全名声明，缺任一都不打开预览）；核心 `open-session-view.ts` / `pending-approval.ts` / `pending-questions.ts` 把 `sessionStatus` getter 读包进 try/catch，声明缺失时降级成 `capability-invalid` + 诊断，不再把整槽打崩。再修真机「点开后每个会话都空」：0.3.0 的会话流受 `conversation` retain facet 门控，`open-session-view.ts` 的 `sessions.retain` 从 `{source}` 补成 `{source, facets:{conversation:true}}`（0.2.x 忽略 facets，兼容），assembler 才跟随 eventSource、`target('chat')` 才有节点。两处真机问题（崩槽 + 空内容）至此都按 0.3.0 契约补齐。`pnpm test` 671/671、`typecheck`、`build:demo`、`--contract-check`、codelint 全过。
+
 ## 更新日志
 
 - 2026-11-08 23:34:50：按文档库规范建立版本元数据与统一目录索引
@@ -511,3 +527,6 @@
 - 2026-11-14 21:49:14：§20 补 30 条官方源码判定结论、1:1 定义与最终实现事实
 - 2026-11-14 23:54:02：取包口径统一为 13 包（补 slots），契约闸包清单锚改为按名断言注入包
 - 2026-11-15 00:10:37：版本真源补「dist-tags 只找候选、取包用同号具体版本」，不跟 latest 走
+- 2026-12-13：追加 §21：宿主 0.3.0-rc.1 CSS 注入换代（data-plugin-css → meta().stylesheets → DOM data-plugin/data-path），类名发现改扫新标记、升级工具适配新形态、契约判定按官方 src 语义面变化重判
+- 2026-12-13：§21 补 0.3.0 的 `uiSession.sessionStatus` 子服务 inject 约束（读取纤维须同时声明 `'uiSession'` + `'uiSession.sessionStatus'`），修 demo 点开预览崩槽，核心能力层把 getter 抛错降级成 invalid + 诊断
+- 2026-12-14：§21 补 0.3.0 的 `conversation` retain facet 门控，`openSessionView` 的 retain 补 `facets:{conversation:true}`，修真机点开后「该会话暂无内容」（assembler 无事件流）
